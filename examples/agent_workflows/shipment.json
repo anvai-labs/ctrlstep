@@ -1,0 +1,12 @@
+{
+  "key":"shipment-001-agent-review",
+  "name":"shipment-review",
+  "version":"v1",
+  "input":{"quantities":[10,20,20,30]},
+  "tasks":[
+    {"id":"victor","activity":"review-victor"},
+    {"id":"langgraph","activity":"review-langgraph"},
+    {"id":"crewai","activity":"review-crewai"},
+    {"id":"report","activity":"receipt","needs":["victor","langgraph","crewai"]}
+  ]
+}

@@ -159,7 +159,40 @@ async fn main() -> anyhow::Result<()> {
             Arc::<str>::from(wk),
             authorize,
         ));
+    let ui = Router::new()
+        .route(
+            "/ui",
+            get(async || axum::response::Html(include_str!("../../ui/index.html"))),
+        )
+        .route(
+            "/ui/graph.js",
+            get(async || {
+                (
+                    [("Content-Type", "text/javascript")],
+                    include_str!("../../ui/graph.js"),
+                )
+            }),
+        )
+        .route(
+            "/ui/inspector.js",
+            get(async || {
+                (
+                    [("Content-Type", "text/javascript")],
+                    include_str!("../../ui/inspector.js"),
+                )
+            }),
+        )
+        .route(
+            "/ui/inspector.css",
+            get(async || {
+                (
+                    [("Content-Type", "text/css")],
+                    include_str!("../../ui/inspector.css"),
+                )
+            }),
+        );
     let app = admin
+        .merge(ui)
         .merge(workers)
         .route("/healthz", get(health))
         .layer(DefaultBodyLimit::max(65536))

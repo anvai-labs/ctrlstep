@@ -4,6 +4,14 @@ CtrlStep runs dependency graphs on native workers and remembers what happened in
 
 [Launch memo and FAQ](docs/launch.md) · [Use cases and roadmap](docs/product.md) · [Architecture, diagrams and HTTP contract](docs/design.md)
 
+## Inspect a run
+
+Open [the local inspector](http://127.0.0.1:7842/ui) while the service is running, enter the operator token and select a run. The inspector draws the dependency graph, labels every task with its state and attempt number, and shows task output and history when you select a node. Refresh to load current state. The token lives in browser memory until disconnect or reload.
+
+![Standalone run inspector with two parents feeding a receipt task](docs/run-inspector.png)
+
+[Comparison with Temporal, Airflow and agent runtimes](docs/comparison.md) · [Eleven runnable SDK examples](examples/agent_workflows/README.md) · [Identity model](docs/identifiers.md)
+
 ## Run the demo
 
 Install stable Rust, Python 3 and PostgreSQL server tools. Use a normal OS user with permission to run `initdb`. The smoke starts a disposable local database, restarts the server and checks recovery. If `pg_config --bindir` points at a client-only installation, set `PG_BIN` to the directory containing `initdb` and `pg_ctl`.

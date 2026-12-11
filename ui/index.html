@@ -1,0 +1,11 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer"><title>CtrlStep · Workflow runs</title>
+<link rel="stylesheet" href="/ui/inspector.css"><script defer src="/ui/graph.js"></script><script defer src="/ui/inspector.js"></script></head>
+<body><header><strong>CtrlStep</strong><span>Run inspector</span><button id="disconnect" hidden>Disconnect</button></header>
+<main>
+<form id="login"><label for="token">Operator token</label><input id="token" type="password" autocomplete="off" required><button>Connect</button></form>
+<p id="message" role="status"></p>
+<section id="workspace" hidden><aside><div class="heading"><h2>Recent runs</h2><button id="refresh">Refresh</button></div><nav id="runs" aria-label="Recent runs"></nav></aside>
+<article><h1 id="title">Select a run</h1><p id="summary"></p><ctrlstep-graph></ctrlstep-graph></article></section>
+</main></body></html>

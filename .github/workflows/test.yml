@@ -16,3 +16,21 @@ jobs:
       - run: cargo fmt --check && cargo clippy --locked --all-targets -- -D warnings
       - run: cargo test --locked --all-targets && cargo build --locked --bins --examples
       - run: python3 scripts/smoke.py && python3 scripts/schedules.py
+      - name: Exercise the browser inspector
+        run: |
+          python3 -m venv "$RUNNER_TEMP/ctrlstep-browser"
+          "$RUNNER_TEMP/ctrlstep-browser/bin/pip" install playwright
+          CHROME_BIN="$(command -v google-chrome)" "$RUNNER_TEMP/ctrlstep-browser/bin/python" scripts/ui_smoke.py
+      - name: Invoke an AgentCore shipment reviewer on AWS Emulator
+        working-directory: ${{ runner.temp }}
+        run: |
+          curl --fail --silent --show-error --location --retry 3 -o aws-emulator.deb \
+            https://downloads.aws.com/aws-emulator/packages/aws-emulator/LTS/aws-emulator_1.0.1172-1_amd64.deb
+          echo "be1d53a9aa220408d4c60aaf3ba50be31b544234e28bf145565bb0425f729ea9  aws-emulator.deb" | sha256sum --check
+          dpkg-deb -x aws-emulator.deb aws-emulator-root
+          python3 -m venv agentcore-venv
+          agentcore-venv/bin/pip install bedrock-agentcore==1.30.0 boto3==1.44.23 starlette==1.10.0 httpx2==2.18.1
+          export CTRLSTEP_AWS_EMULATOR="$RUNNER_TEMP/aws-emulator-root/opt/aws-emulator/bin/aws-emulator"
+          export SDK_PYTHON="$RUNNER_TEMP/agentcore-venv/bin/python"
+          cd "$GITHUB_WORKSPACE"
+          python3 scripts/agent_smoke.py agentcore

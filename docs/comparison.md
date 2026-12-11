@@ -1,0 +1,57 @@
+# Where CtrlStep fits
+
+CtrlStep's unit of recovery is a task in a submitted dependency graph. Its strongest use case is a native or polyglot batch pipeline that needs durable retries, modest scheduling, and an operator-visible receipt close to its PostgreSQL or pgdatalake data. A graph can mix a Rust table scan, a Python agent and a publication step. Current limits are 64 nodes, all-parents-success joins, predefined activities and a fixed retry budget.
+
+## Workflow engines
+
+| System | How the same shipment job maps | What changes the choice |
+|---|---|---|
+| CtrlStep | Submit two checks and a dependent receipt as JSON. Independent workers claim activities. PostgreSQL tracks leases, outputs and fan-in. | Embedded run graph UI, Rust SDK, a dedicated engine per trust domain and local ownership of data. The preview has fixed-interval schedules. Calendar backfills, signals, authoring canvas and program replay are outside its current surface. |
+| Apache Airflow | Define a DAG and tasks, assign dependencies, schedule runs and inspect task instances in graph and grid views. | Useful when data-platform operators need assets, calendar schedules, backfills, provider operators and historical fleet views. A CtrlStep task maps roughly to a task instance once a run exists. [Architecture](https://airflow.apache.org/docs/apache-airflow/stable/core-concepts/overview.html) · [UI](https://airflow.apache.org/docs/apache-airflow/stable/ui.html) |
+| Temporal | Express coordination in workflow code that schedules Activities. History drives deterministic replay after interruption. Operators inspect execution history in the Web UI. | Use code-defined branching, durable waits, signals or child workflows for long-lived processes. A CtrlStep lease maps most closely to an Activity attempt. Its stored DAG state has a different recovery model from replaying workflow code. [Workflows](https://docs.temporal.io/workflows) · [History](https://docs.temporal.io/encyclopedia/event-history) · [Web UI](https://docs.temporal.io/web-ui) |
+| AWS Step Functions | Define a state machine in Amazon States Language. Parallel branches, task states and service integrations express the checks and publication. Workflow Studio can author the graph. | Service integration and managed AWS operations can outweigh portability. Standard and Express offer different execution guarantees and billing models. CtrlStep's external activity effects are at-least-once and its graph UI inspects submissions. [Workflow types](https://docs.aws.amazon.com/step-functions/latest/dg/choosing-workflow-type.html) · [Workflow Studio](https://docs.aws.amazon.com/step-functions/latest/dg/workflow-studio.html) |
+| Azure Durable Functions | Write an orchestrator that calls activity functions and waits for results. The Durable runtime persists checkpoints and recovery state. | Appropriate for applications already built around Azure Functions, including stateful entities. If an existing durable orchestration owns the whole job, choose one owner for retries and timeouts at each boundary. [Durable Functions overview](https://learn.microsoft.com/en-us/azure/durable-task/durable-functions/durable-functions-overview) |
+
+The throughput measurements in this repository use the CtrlStep service only. They establish a reproducible local baseline. A comparative benchmark would need equivalent durability, payloads, retry policy, storage and worker placement for every engine. [Measurements](validation.md)
+
+## Agent frameworks and provider services
+
+An agent runtime can own a whole job; adding another scheduler is optional. Use a CtrlStep outer graph when several runtimes, non-agent data work, or an existing AnvaiOps tenant need one execution record. For example, a native scan produces a reference, a LangGraph activity consults a reviewer, and a final worker publishes an approved receipt.
+
+```mermaid
+flowchart LR
+    S[Submit shipment] --> C[Measure batch]
+    C --> A[Run agent framework in worker]
+    C --> Q[Deterministic quality check]
+    A --> R[Join receipts]
+    Q --> R
+    A -. provider-owned state .-> P[Session, thread or hosted invocation]
+```
+
+| Framework | Example reviewed and exercised | Recovery or inspection boundary |
+|---|---|---|
+| Victor | Compile a typed StateGraph with measure and decide nodes using the adjacent Victor checkout. Its YAML workflow layer also supports agent, compute, condition and team nodes. | CtrlStep sees one activity result. Use Victor's own tooling for the inner workflow or make each required external checkpoint a distinct CtrlStep task. [Victor workflow guide](https://github.com/anvai-labs/victor/blob/main/docs/guides/workflow-quickstart.md) |
+| LangGraph + LangChain Core | A compiled StateGraph invokes two RunnableLambda nodes. | For a long conversation, store LangGraph's thread/checkpoint reference beside the business operation. The example runs an in-memory, deterministic inner graph. [LangGraph](https://docs.langchain.com/oss/python/langgraph/overview) · [Persistence](https://docs.langchain.com/oss/python/langgraph/persistence) |
+| CrewAI | A typed Flow starts a measurement and listens for completion before deciding. A Crew can occupy a Flow step for role-based collaboration. | The example checks Flow execution. Delegation, model usage and persistent Flow state need their own budgets and tests. [Flows](https://docs.crewai.com/en/concepts/flows) · [Crews](https://docs.crewai.com/en/concepts/crews) |
+| Claude Agent SDK | Register one typed MCP tool, restrict the agent's tool list and execute the tool handler locally. | A provider-backed query adds the Claude agent loop, permissions and sessions. Bound turns and capture the session ID when using that path. The local check covers the registered tool and its result. [Claude Agent SDK](https://code.claude.com/docs/en/agent-sdk/overview) |
+| OpenAI Agents SDK | Run an Agent with the actual Runner and an OpenAI chat-completions client over a synthetic HTTP response. | Handoffs and tools belong to the inner agent loop. A worker retry can repeat a provider request. Record an external operation ID for side effects. [Agents SDK](https://openai.github.io/openai-agents-python/) |
+| Google Gemini / ADK / A2A | Exercise the Google Gen AI SDK's generate_content request and candidate parsing with a synthetic transport. ADK can host a richer agent. A2A defines how an independent agent exchanges messages, task status and artifacts. | For an A2A delegate, save the remote task and context IDs before polling or reconnecting. The local example exercises the Gemini SDK path. An ADK deployment and A2A peer require separate integration tests. [Gen AI SDK](https://github.com/googleapis/python-genai) · [ADK](https://adk.dev/) · [A2A](https://a2a-protocol.org/latest/specification/) |
+| AWS Bedrock AgentCore | The official AWS Emulator 1.0.1172 accepts a Python ZIP in S3, registers the runtime and executes its shipment handler via signed InvokeAgentRuntime calls. The same handler also runs through the installed SDK locally. | AgentCore owns hosted runtime sessions, IAM, Gateway and Memory when deployed. The smoke covers Python direct deployment. The emulator reported that it does not start a registered ECR container. [AgentCore contract](https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/runtime-service-contract.html) · [Services](https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/what-is-bedrock-agentcore.html) |
+| Microsoft Foundry / Azure | Serialize a prompt-agent definition, exercise the AI Projects create-version SDK contract with a synthetic response, then use Blob, Queue and Table SDKs against Azurite. | Treat the Foundry agent version and conversation as external state. Azure data-plane, identity and hosting boundaries are detailed below. [AI Projects SDK](https://learn.microsoft.com/en-us/python/api/overview/azure/ai-projects-readme?view=azure-python) |
+| DSPy | Predict a typed shipment decision through a Signature and DummyLM. | DSPy programs and optimizers own prompts and model behavior. Include the program or optimized artifact version in the activity's versioning scheme. [DSPy](https://github.com/stanfordnlp/dspy) |
+| AutoGen AgentChat | Run an AssistantAgent with AutoGen's ReplayChatCompletionClient and read its terminal message. | Use AgentChat state for a resumable conversation. Persist external references separately when a team spans multiple workflow activities. [AutoGen quickstart](https://microsoft.github.io/autogen/stable/user-guide/agentchat-user-guide/quickstart.html) |
+| Pydantic AI | Run an Agent with TestModel and a constrained, typed verdict. | Validate provider output at the worker boundary. Log results or validation failures to the run, with payload and privacy limits. [Testing guide](https://pydantic.dev/docs/ai/guides/testing/) |
+
+### Azure subsystem map
+
+| Subsystem | Shipment example | Evidence level |
+|---|---|---|
+| Foundry Agent Service | Enroll a named agent version once. A hosted worker could later invoke that version and retain its conversation ID. | SDK create-version transport fixture; hosted inference and lifecycle require a tenant. [Agent Service](https://learn.microsoft.com/en-us/azure/foundry/agents/overview) |
+| Azure OpenAI | Point the v1 OpenAI client at a deployment endpoint and use the deployment name as the model. | Reviewed mapping from the OpenAI example. Deployment availability, token audience and RBAC need a tenant. [v1 API](https://learn.microsoft.com/en-us/azure/foundry/openai/api-version-lifecycle) |
+| Blob / Queue / Table Storage | Write a batch blob; queue its name; consume, decide and store the receipt as a table entity. | Executed with three official SDK clients against all three Azurite endpoints. [Azurite](https://learn.microsoft.com/en-us/azure/storage/common/storage-use-azurite) |
+| Entra ID and managed identities | Assign the worker a scoped identity for storage and inference. Keep tenant credentials outside the workflow JSON. | Reviewed integration. The smoke uses ephemeral emulator credentials and a synthetic Foundry access token. [Azure Identity](https://learn.microsoft.com/en-us/azure/developer/python/sdk/authentication/overview) |
+| Service Bus | An intake consumer can turn a message ID into a CtrlStep business key, submit the run, then acknowledge the message. | Design example. Service Bus has its own emulator and acknowledgement semantics. [Service Bus emulator](https://learn.microsoft.com/en-us/azure/service-bus-messaging/overview-emulator) |
+| Cosmos DB | Store conversation documents by tenant and stable operation ID; return a document reference in the task output. | Design example. Cosmos DB has a distinct emulator and consistency contract. [Cosmos emulator](https://learn.microsoft.com/en-us/azure/cosmos-db/emulator) |
+| Durable Functions / Microsoft Agent Framework | Delegate a long-running Azure orchestration or a Microsoft Agent Framework workflow through one registered activity. Store its instance ID and resume by lookup. | Reviewed mapping; running two retry loops around a non-idempotent action needs explicit effect deduplication. [Durable Functions](https://learn.microsoft.com/en-us/azure/durable-task/durable-functions/durable-functions-overview) · [Agent Framework](https://learn.microsoft.com/en-us/agent-framework/overview/) |
+
+[Runnable examples, exact tested dependencies and smoke instructions](../examples/agent_workflows/README.md)

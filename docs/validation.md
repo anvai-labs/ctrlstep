@@ -8,7 +8,12 @@ The initial test run failed to compile because the graph API did not exist. The 
 | Concurrent submission and dispatch | Four submissions returned the same UUID. Two independent roots acquired distinct leases. The join waited. |
 | Crash and recover | Replaced the server with a fresh process. The abandoned task reached attempt 2. Its original token returned 409. The join received 17 and 42 and returned 59. |
 | Cancellation and retry | Retried a failed task after its delay, exhausted its budget and rejected a cancelled task's late result. |
+| Browser | Selected a three-task run, verified its two edges, inspected a completed task’s output and history and disconnected the operator session. |
 | Schedule outage | Stopped the scheduler across two intervals. Two replicas emitted one missed slot. Pause prevented dispatch and resume produced another run. |
+
+## Framework shipment review
+
+Eleven separately installed framework activities returned 4 rows, total 80 and decision `accept`. The Rust receipt worker joined all eleven task outputs. The AgentCore activity deployed a Python ZIP through AWS Emulator 1.0.1172 and checked three signed invocations, including empty and negative input. The Azure activity used Azurite for Blob, Queue and Table operations. Hosted model calls used local test responses where applicable. The framework guide lists the exact boundary for each worker. [Reproduce the review](../examples/agent_workflows/README.md)
 
 ## Local release benchmark
 
@@ -16,9 +21,9 @@ Three fresh databases, 1,000 one-step runs per trial, eight concurrent clients, 
 
 | Trial | Durable steps/s | Wall ms | p50 ms | p95 ms | p99 ms |
 |---|---:|---:|---:|---:|---:|
-| 1 | 613.5 | 1,629 | 12.88 | 15.61 | 16.90 |
-| 2 | 749.9 | 1,333 | 10.14 | 12.60 | 16.57 |
-| 3 | 750.3 | 1,332 | 10.08 | 13.05 | 15.98 |
+| 1 | 660.1 | 1,514 | 9.85 | 25.94 | 32.43 |
+| 2 | 667.9 | 1,497 | 10.15 | 22.00 | 25.87 |
+| 3 | 665.9 | 1,501 | 9.82 | 24.73 | 28.31 |
 
 Latency spans the submit call through the acknowledgement of the corresponding run's completion, including queueing. The handler returns a constant scalar. Networked storage, larger graphs, real activity time and multi-node failure can change these numbers. The pilot has no production latency SLO.
 

@@ -1,0 +1,17 @@
+# Python 3.12. Optional example dependencies, independent of the Rust engine.
+claude-agent-sdk==0.2.191
+openai-agents==0.27.0
+openai==3.66.0
+google-genai==3.9.0
+httpx2==2.18.1
+bedrock-agentcore==1.30.0
+boto3==1.44.23
+azure-ai-projects==2.12.0
+azure-storage-blob==12.31.1
+azure-storage-queue==12.18.2
+azure-data-tables==12.7.0
+responses==0.26.3
+dspy==3.5.0
+autogen-agentchat==0.7.5
+autogen-ext==0.7.5
+pydantic-ai-slim==2.80.0
