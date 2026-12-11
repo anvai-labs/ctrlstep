@@ -2,6 +2,7 @@
 
 import secrets
 import time
+import uuid
 from smoke import database, http, port, service, workflow
 
 
@@ -15,6 +16,7 @@ def smoke():
                 "workflow": workflow("twice", [{"id": "s", "activity": "receipt"}]),
             }
             schedule = http(url, "/v1/schedules", op, spec)["id"]
+            assert uuid.UUID(schedule).version == 7
             assert http(url, "/v1/schedules", op, spec)["id"] == schedule
             http(url, "/v1/schedules", op, {**spec, "every_seconds": 9}, 409)
             http(url, "/v1/schedules", wk, status=401)

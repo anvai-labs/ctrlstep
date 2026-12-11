@@ -12,6 +12,7 @@ import tempfile
 import time
 import urllib.error
 import urllib.request
+import uuid
 from pathlib import Path
 from urllib.parse import quote
 
@@ -170,6 +171,7 @@ def smoke():
                 )
             assert len(set(ids)) == 1
             rid = ids[0]
+            assert uuid.UUID(rid).version == 7
             http(base, "/v1/runs", op, dict(graph, version="v2"), 409)
             assert claim("check") is None
             time.sleep(1.05)

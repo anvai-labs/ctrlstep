@@ -285,7 +285,7 @@ mod schedule;
 
 async fn enqueue(tx: &mut Tx<'_>, w: &Workflow) -> Result<Uuid> {
     let definition = json!(&w);
-    let id = Uuid::new_v4();
+    let id = Uuid::now_v7();
     let inserted = sqlx::query(
         "INSERT INTO cs_runs(id,request_key,definition) VALUES($1,$2,$3)
               ON CONFLICT(request_key) DO NOTHING",

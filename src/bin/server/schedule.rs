@@ -10,7 +10,7 @@ impl Store {
         if !(1..=2_592_000).contains(&spec.every_seconds) {
             return Err(Error::Invalid("interval must be 1–2592000 seconds"));
         }
-        let id = Uuid::new_v4();
+        let id = Uuid::now_v7();
         let graph = json!(&spec.workflow);
         let mut tx = self.db.begin().await?;
         let inserted=sqlx::query("INSERT INTO cs_schedules(id,schedule_key,workflow,every_seconds,next_due)
