@@ -1,5 +1,7 @@
 """Fresh Docker network, PostgreSQL data volume and coordinator per trial (Linux)."""
 
+import ipaddress
+import json
 import secrets
 import subprocess
 import time
@@ -20,6 +22,33 @@ def docker(*args):
     return subprocess.check_output(
         ["docker", *map(str, args)], text=True, stderr=subprocess.PIPE
     ).strip()
+
+
+def create_network(name):
+    routes = json.loads(
+        subprocess.check_output(
+            ["ip", "-j", "-4", "route", "show", "table", "all"], text=True
+        )
+    )
+    occupied = [
+        ipaddress.ip_network(r["dst"], strict=False)
+        for r in routes
+        if r.get("dst") and r["dst"] not in {"default", "0.0.0.0/0"}
+    ]
+    # The pool is deliberately disjoint from the reserved 192.168.1.0/24 LAN.
+    # Shuffle to avoid competing for the same range in concurrent invocations.
+    candidates = list(ipaddress.ip_network("10.203.0.0/16").subnets(new_prefix=28))
+    secrets.SystemRandom().shuffle(candidates)
+    for subnet in candidates:
+        if any(subnet.overlaps(route) for route in occupied):
+            continue
+        try:
+            docker("network", "create", "--subnet", str(subnet), name)
+            return
+        except subprocess.CalledProcessError as error:
+            if "overlap" not in error.stderr.lower():
+                raise
+    raise RuntimeError("no available benchmark subnet in 10.203.0.0/16")
 
 
 def until(fn, timeout=75):
@@ -49,7 +78,7 @@ def provision(engine):
     password = secrets.token_hex(20)
     settings = {}
     with ExitStack() as clean:
-        docker("network", "create", network)
+        create_network(network)
         clean.callback(docker, "network", "rm", network)
 
         def start(role, image, *, env=None, ports=(), extra=(), args=()):

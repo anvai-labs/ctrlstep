@@ -46,7 +46,7 @@ The first two workloads isolate coordination overhead. The managed trial exercis
 
 ## Reproduce
 
-Run these commands from the repository root on Linux with a local Docker daemon on the same host, readable cgroup v2 counters, Rust and Python 3.12. Supply a new output path for each independent suite. The harness removes its uniquely named containers, disposable volumes and bridge on exit.
+Run these commands from the repository root on Linux with a local Docker daemon on the same host, readable cgroup v2 counters, Rust and Python 3.12. Supply a new output path for each independent suite. The harness uses iproute2 to select an unused /28 from 10.203.0.0/16 and passes it explicitly to Docker. This pool excludes the reserved 192.168.1.0/24 LAN. The harness removes its uniquely named containers, disposable volumes and bridge on exit.
 
 ```sh
 cargo build --release --locked --bin ctrlstep-server
