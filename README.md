@@ -1,0 +1,72 @@
+# CtrlStep
+
+CtrlStep runs dependency graphs on native workers and remembers what happened in PostgreSQL. Submit a JSON workflow, run activities in separate processes, and inspect the result over HTTP or through the Rust client. The engine supports fan-out, joins, durable retries, renewable worker leases, cancellation, one-shot delays and recurring fixed intervals.
+
+[Launch memo and FAQ](docs/launch.md) · [Use cases and roadmap](docs/product.md) · [Architecture, diagrams and HTTP contract](docs/design.md)
+
+## Run the demo
+
+Install stable Rust, Python 3 and PostgreSQL server tools. Use a normal OS user with permission to run `initdb`. The smoke starts a disposable local database, restarts the server and checks recovery. If `pg_config --bindir` points at a client-only installation, set `PG_BIN` to the directory containing `initdb` and `pg_ctl`.
+
+```sh
+cargo build --locked --bins --examples
+python3 scripts/smoke.py
+python3 scripts/schedules.py
+```
+
+The first smoke runs a delayed diamond graph, races four submitters and claimers, abandons a lease and restarts the service. The join verifies outputs from both parents. It also exercises error retries and run cancellation. The second smoke starts two schedulers against the same database after an outage.
+
+## Run a service and worker
+
+Supply a dedicated PostgreSQL database accessible to the service role. On startup the server initializes its tables. Keep the database durable and terminate TLS before exposing the service beyond loopback.
+
+```sh
+export DATABASE_URL='postgresql://localhost/ctrlstep'
+export CTRLSTEP_URL='http://127.0.0.1:7842'
+export CTRLSTEP_OPERATOR_TOKEN="$(openssl rand -hex 32)"
+export CTRLSTEP_WORKER_TOKEN="$(openssl rand -hex 32)"
+cargo build --release --locked --bins --examples
+target/release/ctrlstep-server &
+target/release/examples/worker &
+curl --fail-with-body -sS "$CTRLSTEP_URL/v1/runs" \
+  -H "Authorization: Bearer $CTRLSTEP_OPERATOR_TOKEN" \
+  -H 'Content-Type: application/json' --data-binary @examples/check.json
+```
+
+Repeat the request to recover the same run ID. Inspect it with `GET /v1/runs/{id}`. The example worker services the `receipt` activity until stopped. Each worker process handles one lease at a time. Start more workers to make independent tasks execute concurrently. A lost lease can redeliver an activity. Use the stable run ID and task ID to deduplicate external effects.
+
+For a recurring run, post `{"every_seconds":60,"workflow":...}` to `/v1/schedules`, replacing the ellipsis with the example graph. The template key names the schedule. On restart a scheduler emits the latest missed slot. Pause or resume using the schedule ID. The full API and transition rules are in the [design](docs/design.md).
+
+## Rust SDK
+
+`ctrlstep::Client` pools HTTP connections. Create one client for a submitter or worker and share its clones across tasks. Give each process only the credential it needs. The crate can be consumed by Git tag or revision. The working [activity host](examples/worker.rs) demonstrates claiming, heartbeat renewal, result reporting and a fixed SQL activity for pgdatalake. The [benchmark](examples/benchmark.rs) demonstrates concurrent submission and result verification.
+
+```rust
+use ctrlstep::{Client, Workflow};
+
+async fn submit(url: &str, token: String) -> anyhow::Result<()> {
+    let operator = Client::new(url, token)?;
+    let workflow: Workflow = serde_json::from_str(include_str!("check.json"))?;
+    let id = operator.submit(&workflow).await?;
+    println!("{}", operator.run(id).await?);
+    Ok(())
+}
+```
+
+## Data and limits
+
+The execution ledger uses ordinary PostgreSQL tables. Workers can read analytical payloads through pgdatalake managed tables whose data lives in object storage. The optional `lake-count` worker requires a separate `CTRLSTEP_LAKE_URL` and operator-supplied `CTRLSTEP_DATASET`. It accepts a fixed managed relation named `ctrlstep_data.batch` and returns its row count. Give that role SELECT access and a read mapping. Keep the enrolled batch immutable across retries. The dataset label identifies the operator's enrollment and the engine does not enforce an Iceberg snapshot pin.
+
+An operator can list the latest 50 runs and inspect full history by ID. The server accepts at most 64 tasks per run, 8 attempts per task, 64 KiB per HTTP command, 8 KiB of JSON output per task, and 2 KiB of error text. A single trust domain shares one engine. For separate tenants provision isolated credentials, workers and databases. The OSS engine is independently usable under Apache-2.0.
+
+## Benchmark and validation
+
+```sh
+cargo fmt --check
+cargo clippy --all-targets --locked -- -D warnings
+cargo test --all-targets --locked
+cargo build --release --locked --bins --examples
+python3 scripts/bench.py 500 8
+```
+
+The benchmark creates a fresh database with PostgreSQL durability defaults. The timer includes native client submission, worker claim and accepted completion, with the service and workers on loopback. It prints throughput and per-run p50/p95/p99 latency and verifies every terminal state after timing. Compare results at the same concurrency, on the same storage and with the same database settings. [Preview measurements](docs/validation.md)

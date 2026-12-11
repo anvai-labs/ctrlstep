@@ -1,0 +1,11 @@
+{
+  "key": "shipment-001",
+  "name": "shipment-check",
+  "version": "v1",
+  "input": {"shipment": 1},
+  "tasks": [
+    {"id": "intake", "activity": "receipt"},
+    {"id": "manifest", "activity": "receipt"},
+    {"id": "report", "activity": "receipt", "needs": ["intake", "manifest"]}
+  ]
+}

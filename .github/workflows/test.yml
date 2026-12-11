@@ -1,0 +1,18 @@
+name: Rust and PostgreSQL
+on: [push, pull_request]
+permissions:
+  contents: read
+concurrency:
+  group: ctrlstep-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup update stable && rustup default stable && rustup component add clippy rustfmt
+      - run: sudo apt-get update && sudo apt-get install -y postgresql
+      - run: cargo fmt --check && cargo clippy --locked --all-targets -- -D warnings
+      - run: cargo test --locked --all-targets && cargo build --locked --bins --examples
+      - run: python3 scripts/smoke.py && python3 scripts/schedules.py

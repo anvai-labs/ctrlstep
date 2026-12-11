@@ -79,3 +79,23 @@ Use small JSON envelopes, up to 64 KiB per HTTP request, bounded activity output
 ## Verification and rollout
 
 Start at a fresh database with one service replica. Submit a delayed diamond, race submitters and claimers, kill a worker, restart the server, resolve with an obsolete lease, exhaust retries and cancel a partially executed graph. Assert history and terminal state after each fault. Run a native benchmark separately from the recovery smoke. Measure cold startup separately from steady-state execution. Backup/restore, noisy-neighbor testing and long-haul failover qualify paid rollout. Schema version 1 is additive on an empty dedicated database. Stop writers and make a PostgreSQL backup before upgrading across later schema versions.
+
+## Fixed-interval scheduling
+
+An operator registers an immutable schedule with a workflow template and an interval in seconds. The template key identifies the schedule. The first tick is due one interval after registration. Identical registration is idempotent. A conflicting definition is rejected. Each tick locks a due schedule, creates the run and its tasks, and advances the cursor in one transaction. A second scheduler replica skips the locked row. The run key includes a reserved prefix, schedule UUID and scheduled epoch millisecond. Ordinary submitters cannot reserve these keys.
+
+After downtime the scheduler coalesces overdue intervals to the most recent due slot. It maintains the original UTC interval grid. Pausing suppresses future starts and leaves existing runs active. Resuming starts a fresh interval from the database clock. The scheduler does not wait for the prior run to finish. Use explicit external business keys for backfills. Calendar cron, time zones and configurable catch-up policies remain roadmap items.
+
+| Operator API | Result |
+|---|---|
+| POST /v1/schedules | Register template and every_seconds (1–2,592,000). Return stable schedule ID. |
+| GET /v1/schedules | List the newest 50 schedules with next due time and pause state. |
+| POST /v1/schedules/{id}/pause or /resume | Idempotent state transition. Missing ID returns 404. |
+
+### Worker wire example
+
+A claim request carries `{"activity":"receipt"}`. A non-empty response carries `run_id`, `task`, `token`, `attempt`, `input` and `parents` (a JSON object keyed by direct parent ID). Send the first three fields to renew the lease. Resolve with those fields and `"outcome":{"status":"success","output":42}` or `"outcome":{"status":"failure","error":"invalid manifest"}`. The default lease lasts 30 seconds. Set CTRLSTEP_LEASE_SECONDS to 1–3600 for a deployment. An idle poll returns HTTP 200 and JSON null. On a lease conflict discard the result and reconcile through the operator API if needed.
+
+### Database recovery and upgrades
+
+Keep fsync and synchronous commit enabled. Back up the dedicated ledger with pg_dump or physical PostgreSQL backups. Include the object repository's independent retention policy when runs reference external data. After restoring an older ledger, stop traffic to the previous primary and its workers, rotate both service credentials and reconcile external effects before allowing redelivery. Counters reflect the restored database. Restoring a ledger does not roll back activity side effects or Iceberg commits. The pilot does not have automatic cross-region failover.

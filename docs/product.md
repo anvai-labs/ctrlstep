@@ -31,3 +31,5 @@ One cluster serves one trust domain, with multiple HTTP replicas and workers sha
 | M5 general availability | Paid beta incidents and capacity evidence | Qualified failover, quotas, online upgrades, recurring schedules and backfill, published latency envelope |
 
 Defer ProximaDB indexing until an operator needs semantic search over archived receipts. A derived index consumes terminal events by stable event ID. A search outage can then delay discovery without changing execution state.
+
+The M2 scheduler also covers a recurring batch at a fixed interval. Its acceptance test stops the server across multiple due times, checks that the latest slot runs once, then pauses and resumes the schedule. Calendar cron and historical backfill policy stay in M5.
