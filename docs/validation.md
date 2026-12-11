@@ -15,6 +15,10 @@ The initial test run failed to compile because the graph API did not exist. The 
 
 Eleven separately installed framework activities returned 4 rows, total 80 and decision `accept`. The Rust receipt worker joined all eleven task outputs. The AgentCore activity deployed a Python ZIP through AWS Emulator 1.0.1172 and checked three signed invocations, including empty and negative input. The Azure activity used Azurite for Blob, Queue and Table operations. Hosted model calls used local test responses where applicable. The framework guide lists the exact boundary for each worker. [Reproduce the review](../examples/agent_workflows/README.md)
 
+## Comparative qualification
+
+CtrlStep, Hatchet Lite and Temporal were measured on the same host with PostgreSQL durability enabled. Each submitted workflow had to return the correct result to its client. [Trial design](../benchmarks/comparison/README.md) · [Results by workload and concurrency](../benchmarks/comparison/results/summary.md)
+
 ## Local release benchmark
 
 Three fresh databases, 1,000 one-step runs per trial, eight concurrent clients, one service process. PostgreSQL 19.0 ran with initdb durability defaults on the local filesystem. Native x86-64 Rust release binaries, Rust 1.100.0, Linux on WSL and an AMD Ryzen 9 7950X with 16 logical CPUs visible to the guest. Connections used loopback HTTP and a local PostgreSQL Unix socket. Each result was checked through the run-detail API. Start timing at first dispatch and stop after all completion acknowledgements. Untimed verification reads follow.

@@ -11,6 +11,10 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+      - name: Verify published benchmark measurements
+        run: |
+          python3 benchmarks/comparison/report.py benchmarks/comparison/results/*.jsonl \
+            | diff - benchmarks/comparison/results/summary.md
       - run: rustup update stable && rustup default stable && rustup component add clippy rustfmt
       - run: sudo apt-get update && sudo apt-get install -y postgresql
       - run: cargo fmt --check && cargo clippy --locked --all-targets -- -D warnings

@@ -69,6 +69,8 @@ An operator can list the latest 50 runs and inspect full history by ID. The serv
 
 ## Benchmark and validation
 
+The three-engine comparison measures client-observed throughput, p50/p95/p99 latency, CPU and PostgreSQL WAL on one host. It includes a managed-table scan and a fan-in workflow. [Comparison with Hatchet Lite and Temporal](benchmarks/comparison/README.md) · [Results](benchmarks/comparison/results/summary.md)
+
 ```sh
 cargo fmt --check
 cargo clippy --all-targets --locked -- -D warnings
