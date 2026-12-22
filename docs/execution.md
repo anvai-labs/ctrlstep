@@ -193,3 +193,21 @@ Victor worker -> claim -> local graph or handler -> resolve -----+
   failure refusal, cancellation and a clean re-open after restart. For
   embedded use, ensure ordinary imports and local workflows run without
   installing a service SDK.
+
+### Embedded activity runner
+
+A short-lived local request can use the same named activities and
+workflow format as a service run. One Rust call validates the v1
+workflow and moves its graph into an owned frontier. The process retains
+the frontier for that invocation. Python awaits registered callbacks
+with bounded concurrency and sends only accepted completions to Rust.
+Release each successor on its last parent. An unrelated slow root cannot
+delay it when capacity exists. Reuse the same handler with the worker
+SDK. Give each callback a private input and direct parent outputs.
+Do not expose lease tokens to handlers.
+
+A local invocation provides no durable key deduplication, leases,
+delayed start or recovery. Require explicit single attempts and zero
+delay. Reject unsupported policy or unregistered activities before
+launching any callback. A failure cancels and drains the rest, with no
+replay. A retried request needing durability belongs on the service.

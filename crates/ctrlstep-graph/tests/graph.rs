@@ -132,3 +132,20 @@ fn all_four_node_graphs_agree_with_transitive_closure() {
     }
     assert_eq!(accepted, 543);
 }
+
+#[test]
+fn owned_frontier_survives_the_compiler_and_matches_borrowed_updates() {
+    let dependencies = [
+        ("lint", vec![]),
+        ("tests", vec![]),
+        ("report", vec!["tests", "lint"]),
+    ];
+    let graph = Graph::compile(&dependencies).unwrap();
+    let mut borrowed = graph.frontier();
+    let mut owned = Graph::compile(&dependencies).unwrap().into_frontier();
+    for node in [2, 1, 1, 0, 2] {
+        assert_eq!(owned.ready(), borrowed.ready());
+        assert_eq!(owned.succeed(node), borrowed.succeed(node));
+    }
+    assert!(owned.ready().is_empty());
+}
