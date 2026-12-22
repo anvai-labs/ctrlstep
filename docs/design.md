@@ -101,3 +101,23 @@ A claim request carries `{"activity":"receipt"}`. A non-empty response carries `
 Keep fsync and synchronous commit enabled. Back up the dedicated ledger with pg_dump or physical PostgreSQL backups. Include the object repository's independent retention policy when runs reference external data. After restoring an older ledger, stop traffic to the previous primary and its workers, rotate both service credentials and reconcile external effects before allowing redelivery. Counters reflect the restored database. Restoring a ledger does not roll back activity side effects or Iceberg commits. The pilot does not have automatic cross-region failover.
 
 See [shared execution contracts](execution.md) for completion, finite work and host scheduling boundaries.
+
+## Build boundaries for embedded hosts (2026-12-21)
+
+A finite dependency graph has no durable identity. A host losing its process
+also loses the frontier. A scheduler that needs recovery persists its own
+accepted results or submits a workflow to the service. Do not open a database
+transaction per morsel.
+
+| Consumer | Build contract | Storage owner |
+| --- | --- | --- |
+| Native graph or finite claims | `ctrlstep-graph` and the Rust standard library | Host |
+| Rust HTTP client | `ctrlstep` with default features disabled | Remote service |
+| Python extension | Graph and client in one wheel, server features disabled | Local host or remote service |
+| Installed server and sample worker | Default `server` feature enables the binaries and SQLx | Service ledger and separately authorized activity data |
+
+Keep the server feature enabled by default for existing Cargo installations.
+Build embedded consumers separately from the server. Cargo can unify features
+when another dependency in the same build enables the server. Check the
+resolved graph for each consumer. The HTTP client still needs its transport
+dependencies. Only the graph crate promises zero third-party dependencies.

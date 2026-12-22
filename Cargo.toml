@@ -20,14 +20,30 @@ include = [
     "/LICENSE",
 ]
 
+[features]
+default = ["server"]
+server = ["dep:anyhow", "dep:axum", "dep:sqlx", "dep:tokio"]
+
+[[bin]]
+name = "ctrlstep-server"
+required-features = ["server"]
+
+[[example]]
+name = "worker"
+required-features = ["server"]
+
+[[example]]
+name = "benchmark"
+required-features = ["server"]
+
 [dependencies]
-anyhow = "1"
-axum = "0.8"
+anyhow = { version = "1", optional = true }
+axum = { version = "0.8", optional = true }
 ctrlstep-graph = { path = "crates/ctrlstep-graph", version = "=0.0.3" }
 reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["float_roundtrip"] }
-sqlx = { version = "0.8", default-features = false, features = ["runtime-tokio-rustls", "postgres", "uuid", "json"] }
+sqlx = { optional = true, version = "0.8", default-features = false, features = ["runtime-tokio-rustls", "postgres", "uuid", "json"] }
 thiserror = "2"
-tokio = { version = "1", features = ["full"] }
+tokio = { optional = true, version = "1", features = ["full"] }
 uuid = { version = "1", features = ["v4", "v7", "serde"] }

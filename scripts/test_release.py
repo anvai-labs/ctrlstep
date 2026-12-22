@@ -1,6 +1,23 @@
+import subprocess
 import unittest
+from pathlib import Path
 
 from release import validate
+
+
+class ConsumerContract(unittest.TestCase):
+    def test_server_dependencies_stay_out_of_clients(self):
+        for args in (["-p", "ctrlstep", "--no-default-features"],
+                     ["--manifest-path", "bindings/python/Cargo.toml"]):
+            with self.subTest(consumer=args):
+                tree = subprocess.check_output(
+                    ["cargo", "tree", "--locked", "--edges", "normal,build",
+                     "--prefix", "none", "--target", "all", *args],
+                    cwd=Path(__file__).resolve().parents[1], text=True,
+                )
+                packages = {line.split()[0] for line in tree.splitlines() if line}
+                self.assertIn("ctrlstep-graph", packages)
+                self.assertFalse({p for p in packages if p == "axum" or p.startswith("sqlx")})
 
 
 class ReleaseContract(unittest.TestCase):
