@@ -7,8 +7,8 @@ A shipment has four quantities: 10, 20, 20 and 30. Each activity measures the ba
 | Worker | What actually executes |
 |---|---|
 | [Victor](victor_review.py) | Typed graph from the adjacent Victor project. Compile, invoke, collect state. Tested with the local 0.35.0 checkout at fc1f822f4. |
-| [LangGraph / LangChain](langgraph_review.py) | LangGraph 1.3.2 compiles two LangChain Core 1.9.4 RunnableLambda nodes and invokes them. |
-| [CrewAI](crewai_review.py) | CrewAI 1.15.51 executes a typed Flow and passes the start method's output to a listener. |
+| [LangGraph / LangChain](langgraph_review.py) | LangGraph 1.3.5 compiles two LangChain Core 1.9.6 RunnableLambda nodes and invokes them. |
+| [CrewAI](crewai_review.py) | CrewAI 1.15.54 executes a typed Flow and passes the start method's output to a listener. |
 | [Claude Agent SDK](claude_review.py) | Create and register a typed tool on an in-process MCP server. The smoke invokes its handler and checks the text block. A hosted Claude query is a separate execution path (below). |
 | [OpenAI Agents SDK](openai_review.py) | Runner invokes a real OpenAI SDK client using a request-checking model transport fixture. |
 | [Google Gemini](gemini_review.py) | The official Gen AI client sends a generateContent request to a local transport fixture and parses the returned candidate. |
@@ -25,9 +25,9 @@ Build the service and native receipt worker. Use separate Python environments fo
 ```sh
 cargo build --locked --bins --examples
 uv venv --python 3.12 /tmp/cs-langgraph
-uv pip install --python /tmp/cs-langgraph/bin/python langgraph==1.3.2 langchain-core==1.9.4
+uv pip install --python /tmp/cs-langgraph/bin/python langgraph==1.3.5 langchain-core==1.9.6
 uv venv --python 3.12 /tmp/cs-crewai
-uv pip install --python /tmp/cs-crewai/bin/python crewai==1.15.51
+uv pip install --python /tmp/cs-crewai/bin/python crewai==1.15.54
 uv venv --python 3.12 /tmp/cs-sdk
 uv pip install --python /tmp/cs-sdk/bin/python -r examples/agent_workflows/requirements-sdk.txt
 

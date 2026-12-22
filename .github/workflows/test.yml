@@ -17,6 +17,9 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.12'
       - name: Verify published benchmark measurements
         run: |
           python3 benchmarks/comparison/report.py benchmarks/comparison/results/*.jsonl \
@@ -35,7 +38,7 @@ jobs:
       - name: Exercise the browser inspector
         run: |
           python3 -m venv "$RUNNER_TEMP/ctrlstep-browser"
-          "$RUNNER_TEMP/ctrlstep-browser/bin/pip" install playwright
+          "$RUNNER_TEMP/ctrlstep-browser/bin/pip" install playwright==1.66.1
           CHROME_BIN="$(command -v google-chrome)" "$RUNNER_TEMP/ctrlstep-browser/bin/python" scripts/ui_smoke.py
       - name: Invoke an AgentCore shipment reviewer on AWS Emulator
         working-directory: ${{ runner.temp }}
@@ -45,7 +48,7 @@ jobs:
           echo "be1d53a9aa220408d4c60aaf3ba50be31b544234e28bf145565bb0425f729ea9  aws-emulator.deb" | sha256sum --check
           dpkg-deb -x aws-emulator.deb aws-emulator-root
           python3 -m venv agentcore-venv
-          agentcore-venv/bin/pip install bedrock-agentcore==1.30.0 boto3==1.44.23 starlette==1.10.0 httpx2==2.18.1
+          agentcore-venv/bin/pip install bedrock-agentcore==1.30.0 boto3==1.45.6 starlette==1.11.2 httpx2==2.18.1
           export CTRLSTEP_AWS_EMULATOR="$RUNNER_TEMP/aws-emulator-root/opt/aws-emulator/bin/aws-emulator"
           export SDK_PYTHON="$RUNNER_TEMP/agentcore-venv/bin/python"
           cd "$GITHUB_WORKSPACE"

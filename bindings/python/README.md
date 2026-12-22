@@ -1,7 +1,7 @@
 # CtrlStep for Python
 
 Install once with `python -m pip install ctrlstep==0.0.3`. Each CPython
-3.10+ wheel includes both the graph primitives and the workflow SDK.
+3.12+ wheel includes both the graph primitives and the workflow SDK.
 The supported targets are Linux x86-64 (glibc 2.28+), Apple Silicon macOS
 and Windows x86-64.
 
@@ -69,7 +69,7 @@ Earlier servers may round a float before comparing idempotency keys.
 
 ## Build from source
 
-Build this optional package from a checkout with Rust and CPython 3.10 or
+Build this optional package from a checkout with Rust and CPython 3.12 or
 later. The wheel includes the native extension. The Python package has no
 runtime dependency on an HTTP library. A standalone Cargo workspace keeps
 PyO3 out of the Rust library's dependency tree.
@@ -77,7 +77,7 @@ PyO3 out of the Rust library's dependency tree.
 ```sh
 python3 -m venv .venv
 . .venv/bin/activate
-python -m pip install 'maturin>=1.12,<2'
+python -m pip install 'maturin>=1.16,<2'
 cd bindings/python
 maturin develop --locked
 ```

@@ -1,12 +1,12 @@
 [build-system]
-requires = ["maturin>=1.12,<2"]
+requires = ["maturin>=1.16,<2"]
 build-backend = "maturin"
 
 [project]
 name = "ctrlstep"
 dynamic = ["version"]
 description = "Native dependency graphs, bounded parallel work and local or durable workflows"
-requires-python = ">=3.10"
+requires-python = ">=3.12"
 license = "Apache-2.0"
 license-files = ["LICENSE"]
 readme = "README.md"
