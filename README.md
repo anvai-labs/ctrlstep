@@ -4,6 +4,21 @@ CtrlStep runs dependency graphs on native workers and remembers what happened in
 
 [Launch memo and FAQ](docs/launch.md) · [Use cases and roadmap](docs/product.md) · [Architecture, diagrams and HTTP contract](docs/design.md)
 
+## Rust packages
+
+| Package | Use it for |
+| --- | --- |
+| [ctrlstep-graph](crates/ctrlstep-graph/README.md) | Dependency validation and in-memory completion barriers with only the Rust standard library |
+| ctrlstep | Durable workflows, PostgreSQL storage, the HTTP client and the server binary |
+
+Pin the package you need. The graph library leaves scheduling, capacity,
+retry policy and persistence to the host. See the [release guide](docs/releases.md).
+
+```toml
+[dependencies]
+ctrlstep-graph = "=0.0.1"
+```
+
 ## Inspect a run
 
 Open [the local inspector](http://127.0.0.1:7842/ui) while the service is running, enter the operator token and select a run. The inspector draws the dependency graph, labels every task with its state and attempt number, and shows task output and history when you select a node. Refresh to load current state. The token lives in browser memory until disconnect or reload.
@@ -47,7 +62,7 @@ For a recurring run, post `{"every_seconds":60,"workflow":...}` to `/v1/schedule
 
 ## Rust SDK
 
-`ctrlstep::Client` pools HTTP connections. Create one client for a submitter or worker and share its clones across tasks. Give each process only the credential it needs. The crate can be consumed by Git tag or revision. The working [activity host](examples/worker.rs) demonstrates claiming, heartbeat renewal, result reporting and a fixed SQL activity for pgdatalake. The [benchmark](examples/benchmark.rs) demonstrates concurrent submission and result verification.
+`ctrlstep::Client` pools HTTP connections. Create one client for a submitter or worker and share its clones across tasks. Give each process only the credential it needs. Use `ctrlstep = "=0.0.1"` for the workflow API. The working [activity host](examples/worker.rs) demonstrates claiming, heartbeat renewal, result reporting and a fixed SQL activity for pgdatalake. The [benchmark](examples/benchmark.rs) demonstrates concurrent submission and result verification.
 
 ```rust
 use ctrlstep::{Client, Workflow};

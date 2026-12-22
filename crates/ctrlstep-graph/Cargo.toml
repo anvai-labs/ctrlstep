@@ -1,0 +1,11 @@
+[package]
+name = "ctrlstep-graph"
+version = "0.0.1"
+edition = "2024"
+license = "Apache-2.0"
+repository = "https://github.com/anvai-labs/ctrlstep"
+readme = "README.md"
+description = "Validate dependency graphs and track completion barriers in memory"
+keywords = ["dag", "graph", "dependencies", "topology"]
+categories = ["algorithms", "data-structures"]
+include = ["/src/**", "/tests/**", "/README.md", "/LICENSE"]

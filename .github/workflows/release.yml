@@ -1,0 +1,62 @@
+name: Publish crate
+on:
+  workflow_dispatch:
+    inputs:
+      package:
+        description: Package to release
+        type: choice
+        options: [ctrlstep-graph, ctrlstep]
+        required: true
+      version:
+        description: Exact manifest version without a v prefix
+        type: string
+        required: true
+
+permissions:
+  contents: read
+concurrency:
+  group: crates-io
+  cancel-in-progress: false
+
+jobs:
+  checks:
+    if: github.repository == 'anvai-labs/ctrlstep' && github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/test.yml
+  prepare:
+    needs: checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      PACKAGE: ${{ inputs.package }}
+      VERSION: ${{ inputs.version }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - run: rustup update stable && rustup default stable
+      - name: Validate version and build the selected crate against the registry
+        run: |
+          cargo package --workspace --locked --no-verify
+          python3 scripts/release.py --release "$PACKAGE" "$VERSION"
+          cargo publish --registry crates-io --locked --dry-run -p "$PACKAGE"
+  publish:
+    needs: prepare
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment: crates-io
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - run: rustup update stable && rustup default stable
+      - uses: rust-lang/crates-io-auth-action@3268eb413133e2960fa4ae0e963ca76380c54cd9 # v1
+        id: auth
+      # The same SHA already built in prepare. No build scripts run with the token.
+      - name: Publish the checked package
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}
+          PACKAGE: ${{ inputs.package }}
+        run: cargo publish --registry crates-io --locked --no-verify -p "$PACKAGE"
