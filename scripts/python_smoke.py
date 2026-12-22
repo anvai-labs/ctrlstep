@@ -43,6 +43,19 @@ async def exercise(base, operator, worker):
         await host.submit(graph("mixed"))
     with rejected("invalid workflow"):
         await api.submit(dict(graph("invalid"), code="forbidden"))
+    precise = dict(graph("roundtrip"), input={"fraction": 9 / 37})
+    await api.submit(precise)
+    with rejected("409"):
+        await api.submit(dict(precise, input={"fraction": 0.24324324324324328}))
+    claim = await host.claim("review")
+    assert claim.input == precise["input"]
+    await host.resolve(claim, output=claim.input)
+    checked = await host.claim("verify")
+    assert checked.parents == {"read": precise["input"]}
+    await api.cancel(claim.run_id)
+    for invalid in [2**64 + 1, 2**64 + 2, -(2**63) - 1]:
+        with rejected("JSON"):
+            await api.submit(dict(graph("mixed"), input={"ids": [invalid]}))
     first, duplicate = await asyncio.gather(
         *(api.submit(graph("mixed")) for _ in range(2))
     )
@@ -55,7 +68,10 @@ async def exercise(base, operator, worker):
     assert (lease.run_id, lease.task, lease.activity) == (first, "read", "review")
     assert lease.attempt == 1 and lease.input == {"batch": "α"} and lease.parents == {}
     assert await host.renew(lease) == {}
-    assert await host.resolve(lease, output={"n": 7}) == {}
+    with rejected("JSON"):
+        await host.resolve(lease, output={"ids": [2**64]})
+    limits = [-(2**63), 2**64 - 1]
+    assert await host.resolve(lease, output={"n": 7, "ids": limits}) == {}
     with rejected("409"):
         await host.resolve(lease, output=None)
 
@@ -63,7 +79,7 @@ async def exercise(base, operator, worker):
 
     async def verify(task):
         calls.append(task.task)
-        assert task.parents == {"read": {"n": 7}}
+        assert task.parents == {"read": {"n": 7, "ids": limits}}
         # Outlive the fixture's two second lease.
         await asyncio.sleep(2.2)
         return task.parents["read"]["n"]

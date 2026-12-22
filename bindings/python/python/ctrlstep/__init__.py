@@ -56,8 +56,25 @@ class ActivityContext(Protocol):
     def parents(self) -> dict[str, Any]: ...
 
 
+def _check_json(value: Any) -> None:
+    # Match serde_json::Value. Avoid integer rounding and collisions caused
+    # by json.dumps coercing dictionary keys to strings.
+    if isinstance(value, int):
+        if not -(2**63) <= value < 2**64:
+            raise ValueError
+    elif isinstance(value, dict):
+        for key, child in value.items():
+            if not isinstance(key, str):
+                raise TypeError
+            _check_json(child)
+    elif isinstance(value, (list, tuple)):
+        for child in value:
+            _check_json(child)
+
+
 def _encode(value: Any) -> str:
     try:
+        _check_json(value)
         return json.dumps(value, allow_nan=False, separators=(",", ":"))
     except (TypeError, ValueError, RecursionError):
         pass
@@ -110,8 +127,8 @@ class Client:
         async def invoke() -> tuple[bool, Any]:
             try:
                 result = await callback(lease)
-                _encode(result)
-                return True, result
+                # Detach nested objects before another coroutine can mutate them.
+                return True, json.loads(_encode(result))
             except Exception:  # noqa: BLE001
                 # Keep local exceptions, inputs and tracebacks out of the ledger.
                 return False, None

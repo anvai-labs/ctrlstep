@@ -67,6 +67,18 @@ class WorkerTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(len(calls), 1)
         self.assertEqual(worker.resolutions, [(42, None)])
 
+    async def test_callback_result_is_snapshotted_before_yield(self):
+        worker = Worker()
+
+        async def complete(lease):
+            batch = [1, 2, 3]
+            asyncio.get_running_loop().call_soon(batch.clear)
+            return {"batch": batch}
+
+        with self.assertRaisesRegex(CtrlStepError, "response lost"):
+            await worker.run_one("review", complete, heartbeat_seconds=1)
+        self.assertEqual(worker.resolutions, [({"batch": [1, 2, 3]}, None)])
+
     async def test_invalid_heartbeat_before_claim(self):
         worker = Worker()
         for value in (0, -1, float("inf"), float("nan")):

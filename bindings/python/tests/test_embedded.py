@@ -94,6 +94,22 @@ class Embedded(unittest.IsolatedAsyncioTestCase):
             await run_local(workflow(), {"check": check}, max_parallel=0)
         self.assertEqual(calls, [])
 
+    async def test_lossy_json_never_reaches_handlers_or_join(self):
+        calls = []
+
+        async def check(ctx):
+            calls.append(ctx.task)
+            return {"missing": [2**64]}
+
+        for bad in [2**64, 2**64 + 1, -(2**63) - 1, {1: 2, "1": 3}]:
+            w = dict(workflow(), input={"id": [bad]})
+            with self.assertRaisesRegex(CtrlStepError, "JSON"):
+                await run_local(w, {"check": check})
+        self.assertEqual(calls, [])
+        with self.assertRaisesRegex(CtrlStepError, "JSON"):
+            await run_local(workflow(), {"check": check})
+        self.assertEqual(calls, ["lint"])
+
     async def test_failure_drains_started_siblings_and_never_releases_report(self):
         entered, cleanup = asyncio.Event(), asyncio.Event()
         visits = []

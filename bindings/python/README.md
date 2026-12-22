@@ -1,6 +1,6 @@
 # CtrlStep for Python
 
-Install once with `python -m pip install ctrlstep==0.0.1`. Each CPython
+Install once with `python -m pip install ctrlstep==0.0.3`. Each CPython
 3.10+ wheel includes both the graph primitives and the workflow SDK.
 The supported targets are Linux x86-64 (glibc 2.28+), Apple Silicon macOS
 and Windows x86-64.
@@ -60,6 +60,12 @@ its parents succeed and a slot is available. The default is one slot.
 Async handlers must yield and cooperate with cancellation. Concurrency
 here does not create CPU threads. Each invocation is a fresh run, even
 with the same key. Use JSON inputs and outputs.
+
+Use string object keys, finite floats and integers in the inclusive range
+`[-2**63, 2**64 - 1]`. Encode larger identifiers as strings. Local and
+remote activities snapshot outputs when their callbacks return. Use the
+service built from this release (Rust 0.0.3) for round-trip float parsing.
+Earlier servers may round a float before comparing idempotency keys.
 
 ## Build from source
 

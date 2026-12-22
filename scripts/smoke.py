@@ -163,6 +163,7 @@ def smoke():
             http(base, "/v1/runs", op, workflow("cs-slot-fake", tasks), 400)
             assert http(base, "/v1/runs", op)["runs"] == []
             graph = workflow("diamond", tasks, delay_seconds=1)
+            graph["input"] = {"fraction": 9 / 37}
             with concurrent.futures.ThreadPoolExecutor(4) as pool:
                 ids = list(
                     pool.map(
@@ -173,6 +174,9 @@ def smoke():
             rid = ids[0]
             assert uuid.UUID(rid).version == 7
             http(base, "/v1/runs", op, dict(graph, version="v2"), 409)
+            # Adjacent floats used to round to the same submission.
+            neighbor = dict(graph, input={"fraction": 0.24324324324324328})
+            http(base, "/v1/runs", op, neighbor, 409)
             assert claim("check") is None
             time.sleep(1.05)
             with concurrent.futures.ThreadPoolExecutor(4) as pool:
@@ -183,6 +187,7 @@ def smoke():
             assert len(leases) == 2 and len({x["task"] for x in leases}) == 2
             assert claim("join") is None
             lost, finished = leases
+            assert lost["input"] == graph["input"]
             evidence(finished, {"status": "success", "output": 17})
         # A new process sees the same ledger; let the abandoned attempt expire.
         with service(dsn, listen, op, wk) as base:

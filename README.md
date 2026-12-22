@@ -16,12 +16,12 @@ retry policy and persistence to the host. See the [release guide](docs/releases.
 
 ```toml
 [dependencies]
-ctrlstep-graph = "=0.0.2"
+ctrlstep-graph = "=0.0.3"
 ```
 
 ## Python SDK
 
-Install `python -m pip install ctrlstep==0.0.1` on a supported CPython 3.10+
+Install `python -m pip install ctrlstep==0.0.3` on a supported CPython 3.10+
 platform. The [same wheel](bindings/python/README.md) provides native
 `Frontier` and `Morsels`, async `run_local` and the durable service `Client`.
 Only the service client requires a running server.
@@ -69,7 +69,7 @@ For a recurring run, post `{"every_seconds":60,"workflow":...}` to `/v1/schedule
 
 ## Rust SDK
 
-`ctrlstep::Client` pools HTTP connections. Create one client for a submitter or worker and share its clones across tasks. Give each process only the credential it needs. Use `ctrlstep = "=0.0.2"` for the workflow API. The working [activity host](examples/worker.rs) demonstrates claiming, heartbeat renewal, result reporting and a fixed SQL activity for pgdatalake. The [benchmark](examples/benchmark.rs) demonstrates concurrent submission and result verification.
+`ctrlstep::Client` pools HTTP connections. Create one client for a submitter or worker and share its clones across tasks. Give each process only the credential it needs. Use `ctrlstep = "=0.0.3"` for the workflow API. The working [activity host](examples/worker.rs) demonstrates claiming, heartbeat renewal, result reporting and a fixed SQL activity for pgdatalake. The [benchmark](examples/benchmark.rs) demonstrates concurrent submission and result verification.
 
 ```rust
 use ctrlstep::{Client, Workflow};
