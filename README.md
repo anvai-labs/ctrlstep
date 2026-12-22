@@ -16,7 +16,7 @@ retry policy and persistence to the host. See the [release guide](docs/releases.
 
 ```toml
 [dependencies]
-ctrlstep-graph = "=0.0.1"
+ctrlstep-graph = "=0.0.2"
 ```
 
 ## Inspect a run
@@ -62,7 +62,7 @@ For a recurring run, post `{"every_seconds":60,"workflow":...}` to `/v1/schedule
 
 ## Rust SDK
 
-`ctrlstep::Client` pools HTTP connections. Create one client for a submitter or worker and share its clones across tasks. Give each process only the credential it needs. Use `ctrlstep = "=0.0.1"` for the workflow API. The working [activity host](examples/worker.rs) demonstrates claiming, heartbeat renewal, result reporting and a fixed SQL activity for pgdatalake. The [benchmark](examples/benchmark.rs) demonstrates concurrent submission and result verification.
+`ctrlstep::Client` pools HTTP connections. Create one client for a submitter or worker and share its clones across tasks. Give each process only the credential it needs. Use `ctrlstep = "=0.0.2"` for the workflow API. The working [activity host](examples/worker.rs) demonstrates claiming, heartbeat renewal, result reporting and a fixed SQL activity for pgdatalake. The [benchmark](examples/benchmark.rs) demonstrates concurrent submission and result verification.
 
 ```rust
 use ctrlstep::{Client, Workflow};

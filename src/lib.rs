@@ -46,6 +46,12 @@ pub fn identifier(s: &str) -> bool {
 
 impl Workflow {
     pub fn validate(&self) -> Result<(), &'static str> {
+        self.compile().map(drop)
+    }
+
+    /// Apply the same v1 checks as submission and retain the validated topology.
+    /// The caller owns dispatch, result acceptance and retry policy.
+    pub fn compile(&self) -> Result<Graph, &'static str> {
         if self.key.starts_with("cs-slot-") {
             return Err("reserved workflow key prefix");
         }
@@ -72,7 +78,7 @@ impl Workflow {
                 | GraphError::MissingDependency { node, .. },
             ) => (node + 1, Err("duplicate or missing dependency")),
             Err(GraphError::Cycle) => (self.tasks.len(), Err("dependency cycle")),
-            Ok(_) => (self.tasks.len(), Ok(())),
+            Ok(graph) => (self.tasks.len(), Ok(graph)),
         };
         for task in &self.tasks[..policy_count] {
             if !identifier(&task.id)

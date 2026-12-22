@@ -89,3 +89,18 @@ fn workflow_task_limit_is_separate_from_graph_validation() {
         Err("invalid task count or initial delay")
     );
 }
+
+#[test]
+fn validated_workflow_can_drive_an_embedded_run() {
+    let join = graph(
+        json!([{"id":"write","activity":"save","needs":["validate"]},
+                           {"id":"validate","activity":"lint"}]),
+    );
+    let mut run = join.compile().unwrap().into_frontier();
+    assert_eq!(run.ready(), [1]);
+    assert_eq!(run.succeed(1).unwrap(), [0]);
+    assert_eq!(
+        graph(json!([])).compile().unwrap_err(),
+        "invalid task count or initial delay"
+    );
+}

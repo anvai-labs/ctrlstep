@@ -2,7 +2,10 @@
 #![deny(missing_docs)]
 #![doc = include_str!("../README.md")]
 
-use std::{collections::HashMap, fmt, hash::Hash};
+use std::{borrow::Cow, collections::HashMap, fmt, hash::Hash};
+
+mod morsels;
+pub use morsels::{Cancelled, Claim, MorselError, Morsels, TryClaim};
 
 /// A structural error. Positions are zero-based indices in the supplied input.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -128,8 +131,17 @@ impl Graph {
     /// Start a fresh run with every node incomplete.
     pub fn frontier(&self) -> Frontier<'_> {
         Frontier {
-            graph: self,
+            children: Cow::Borrowed(&self.children),
             remaining: self.degree.iter().copied().map(Some).collect(),
+        }
+    }
+
+    /// Transfer the topology into an independent, owned run. This permits
+    /// bindings and executors to retain it without borrowing a compiler.
+    pub fn into_frontier(self) -> Frontier<'static> {
+        Frontier {
+            children: Cow::Owned(self.children),
+            remaining: self.degree.into_iter().map(Some).collect(),
         }
     }
 }
@@ -137,7 +149,7 @@ impl Graph {
 /// Per-run counts of unfinished prerequisites. Create with [`Graph::frontier`].
 #[derive(Debug)]
 pub struct Frontier<'a> {
-    graph: &'a Graph,
+    children: Cow<'a, [Vec<usize>]>,
     // None means completed. Some(0) means eligible for completion.
     remaining: Vec<Option<usize>>,
 }
@@ -175,7 +187,7 @@ impl Frontier<'_> {
 
     fn complete_ready(&mut self, node: usize, released: &mut Vec<usize>) {
         self.remaining[node] = None;
-        for &child in &self.graph.children[node] {
+        for &child in &self.children[node] {
             // Each parent contributes one edge and can complete only once.
             let count = self.remaining[child]
                 .as_mut()

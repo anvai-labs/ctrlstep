@@ -240,7 +240,7 @@ dependencies = [
 
 [[package]]
 name = "ctrlstep"
-version = "0.0.1"
+version = "0.0.2"
 dependencies = [
  "anyhow",
  "axum",
@@ -256,7 +256,7 @@ dependencies = [
 
 [[package]]
 name = "ctrlstep-graph"
-version = "0.0.1"
+version = "0.0.2"
 
 [[package]]
 name = "der"

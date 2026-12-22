@@ -1,12 +1,15 @@
 # ctrlstep-graph
 
-Validate a directed acyclic graph and track completion barriers in memory.
+Validate a directed acyclic graph, track completion barriers and share
+finite work across caller-owned workers. These APIs are independent.
 The library uses only the Rust standard library.
 
 ```toml
 [dependencies]
-ctrlstep-graph = "0.0.1"
+ctrlstep-graph = "=0.0.2"
 ```
+
+## Dependency barriers
 
 Each pair supplies a node ID and the IDs of all its prerequisites. The
 position in the input slice is the node's index. A dependent may appear
@@ -42,3 +45,33 @@ persistence and cancellation. Accept a result for the current attempt
 before calling `succeed`. Use these edges only when a dependent must wait
 for each prerequisite to finish. Producers and consumers that need to run
 together require separate coordination.
+
+## Finite work
+
+Create one `Morsels` cursor per attempt. Clones share the same sequence.
+Grain limits the number of ordinals in each claim. Width bounds the
+number of simultaneous claims, including those held by the caller.
+
+```rust
+use ctrlstep_graph::{Morsels, TryClaim};
+
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let input = [2, 3, 5, 7, 11];
+    let work = Morsels::new(input.len(), 2, 1)?;
+    let mut total = 0;
+    while let TryClaim::Work(claim) = work.try_claim() {
+        total += input[claim.range()].iter().sum::<i32>();
+        claim.finish()?;
+    }
+    assert!(matches!(work.try_claim(), TryClaim::Drained));
+    assert_eq!(total, 28);
+    Ok(())
+}
+```
+
+With several workers, `Busy` can mean every range has been assigned and
+some results are still outstanding. Only `Drained` confirms that every
+claim finished. Call `finish` after validating the whole range. Dropping
+an unfinished claim cancels the attempt and subsequent finishes fail.
+Discard partial results on cancellation. The caller supplies threads,
+wakes blocked workers, joins them and budgets retained output separately.
