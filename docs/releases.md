@@ -30,17 +30,19 @@ a graph dependency or build script and requires an exact registry pin.
 ## Initial publication
 
 [Trusted Publishing](https://crates.io/docs/trusted-publishing) requires
-each package to exist first. From the verified main commit use a verified
-owner account with a publish-new token restricted to the two exact
-package names. Use Cargo's credential provider. Keep secrets out of
-commands, logs, project files and workflow inputs.
+each package to exist first. Restrict the GitHub environment `crates-io`
+to the `main` branch. Store a publish-new token scoped to just the two exact
+crate names in its environment secret `CTRLSTEP_BOOTSTRAP_TOKEN`. Keep
+the value out of workflow inputs, project files, logs and command lines.
 
-```sh
-cargo publish --registry crates-io --locked -p ctrlstep-graph
-# Wait for registry visibility and verify the graph archive before continuing.
-cargo publish --registry crates-io --locked -p ctrlstep --dry-run
-cargo publish --registry crates-io --locked -p ctrlstep
-```
+Run **Publish crate** from main with **bootstrap** selected and version
+`0.0.1`, first for `ctrlstep-graph`, then for `ctrlstep` after verifying
+the graph archive in the registry. Each dispatch tests its commit and
+dry-runs the selected package before the credential is available. The
+bootstrap job has no OIDC permission and cannot publish later versions.
+After both packages exist, configure the trusted publishers below and
+delete the environment secret. A failed trusted release cannot fall back
+to the bootstrap job.
 
 After an interrupted upload check the registry version, owners and
 archive checksum before resuming. Never replay an ambiguous submission.
@@ -52,7 +54,8 @@ path overrides. Remove the local bootstrap credential after use.
 Restrict the GitHub environment `crates-io` to deployments from the
 `main` branch. On **each** crate configure a GitHub trusted publisher
 with repository `anvai-labs/ctrlstep`, workflow filename `release.yml`
-and environment `crates-io`. No registry token belongs in Actions secrets.
+and environment `crates-io`. Leave **bootstrap** unchecked. The trusted job uses only short-lived
+credentials and does not read an environment secret.
 
 Run **Publish crate** on main with the package name and exact version.
 Publish the graph first when its pin changes. Wait for the index before
