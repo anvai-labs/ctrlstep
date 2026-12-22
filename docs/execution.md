@@ -146,3 +146,13 @@ Use the same tests across scoped threads, an async service with a fixed
 number of blocking workers and an embedded serial caller. Partitioning a
 recorded stream requires explicit per-partition read authorization.
 Until that contract exists, operate on already-independent work only.
+
+### Local comparison
+
+Run `cargo run --release -p ctrlstep-graph --example assignment`. The
+CSV pairs four static striped lanes with three grains on the same finite
+inputs and four host threads. Samples rotate the starting policy, include
+startup and joining and check the serial checksum. The skew case places
+every sixteenth slow item in one stripe on purpose. It demonstrates a
+failure mode of static scheduling. Uniform workloads are the control.
+Choose a host default only from a representative end-to-end comparison.

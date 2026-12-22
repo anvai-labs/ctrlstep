@@ -4,6 +4,9 @@
 
 use std::{collections::HashMap, fmt, hash::Hash};
 
+mod morsels;
+pub use morsels::{Cancelled, Claim, MorselError, Morsels, TryClaim};
+
 /// A structural error. Positions are zero-based indices in the supplied input.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum GraphError {
