@@ -99,3 +99,5 @@ A claim request carries `{"activity":"receipt"}`. A non-empty response carries `
 ### Database recovery and upgrades
 
 Keep fsync and synchronous commit enabled. Back up the dedicated ledger with pg_dump or physical PostgreSQL backups. Include the object repository's independent retention policy when runs reference external data. After restoring an older ledger, stop traffic to the previous primary and its workers, rotate both service credentials and reconcile external effects before allowing redelivery. Counters reflect the restored database. Restoring a ledger does not roll back activity side effects or Iceberg commits. The pilot does not have automatic cross-region failover.
+
+See [shared execution contracts](execution.md) for completion, finite work and host scheduling boundaries.
