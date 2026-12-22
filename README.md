@@ -19,6 +19,13 @@ retry policy and persistence to the host. See the [release guide](docs/releases.
 ctrlstep-graph = "=0.0.2"
 ```
 
+## Python SDK
+
+Install `python -m pip install ctrlstep==0.0.1` on a supported CPython 3.10+
+platform. The [same wheel](bindings/python/README.md) provides native
+`Frontier` and `Morsels`, async `run_local` and the durable service `Client`.
+Only the service client requires a running server.
+
 ## Inspect a run
 
 Open [the local inspector](http://127.0.0.1:7842/ui) while the service is running, enter the operator token and select a run. The inspector draws the dependency graph, labels every task with its state and attempt number, and shows task output and history when you select a node. Refresh to load current state. The token lives in browser memory until disconnect or reload.

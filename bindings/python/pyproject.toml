@@ -1,0 +1,19 @@
+[build-system]
+requires = ["maturin>=1.12,<2"]
+build-backend = "maturin"
+
+[project]
+name = "ctrlstep"
+dynamic = ["version"]
+description = "Native dependency graphs, bounded parallel work and local or durable workflows"
+requires-python = ">=3.10"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+readme = "README.md"
+
+[project.urls]
+Repository = "https://github.com/anvai-labs/ctrlstep"
+
+[tool.maturin]
+python-source = "python"
+module-name = "ctrlstep._native"
