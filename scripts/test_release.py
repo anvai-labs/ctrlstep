@@ -20,6 +20,13 @@ class ReleaseContract(unittest.TestCase):
             with self.subTest(name=name, version=version), self.assertRaises(ValueError):
                 validate(self.graph, self.service, name, version)
 
+    def test_bootstrap_only_for_initial_release(self):
+        validate(self.graph, self.service, "ctrlstep-graph", "0.0.1", bootstrap=True)
+        with self.assertRaises(ValueError):
+            validate(self.graph, self.service, "ctrlstep", "0.0.2", bootstrap=True)
+        with self.assertRaises(ValueError):
+            validate(self.graph, self.service, bootstrap=True)
+
     def test_reject_dependency_or_build_script(self):
         for section in ("dependencies", "build-dependencies", "dev-dependencies", "target"):
             graph = dict(self.graph, **{section: {"unwanted": "1"}})
