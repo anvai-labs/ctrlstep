@@ -156,3 +156,40 @@ startup and joining and check the serial checksum. The skew case places
 every sixteenth slow item in one stripe on purpose. It demonstrates a
 failure mode of static scheduling. Uniform workloads are the control.
 Choose a host default only from a representative end-to-end comparison.
+
+## Optional durable workflow provider
+
+Use the service when work must survive the submitting process, run
+across hosts or wait on durable retries. Give each operation one owner.
+
+```text
+Python or YAML -> registered activity names -> Rust Client -> CtrlStep
+                                                  ^             |
+                         terminal receipt <-------+             |
+Victor worker -> claim -> local graph or handler -> resolve -----+
+```
+
+* Submit a versioned, idempotently keyed CtrlStep workflow using a
+  submitter credential. Inspect and cancel by run ID. Keep the worker
+  capability separate. Wrap the existing Rust Client for Python without
+  a second HTTP implementation. Keep network waits off the Python event
+  loop. The SDK must never expose credentials through exceptions or logs.
+* A worker accepts only registered activity names. A durable task may
+  represent an entire agent session. Keep conditional routes, tools,
+  human approval, arbitrary user code and checkpoints local. Pass data
+  or opaque references. Never serialize a Python function, raw credentials
+  or untrusted executable text as activity definitions.
+* Claim, renew and resolve through the server with the original lease.
+  A handler sees input, accepted parent outputs and activity identity.
+  Stop publication on lost ownership. Never retry a side effect because
+  the response was lost. Reconcile before replay. The worker process
+  must enforce application idempotency across server redelivery.
+* Model a static set of registered activities as native dependencies only
+  where every parent is mandatory. Otherwise run a whole local workflow
+  as one activity. A local graph compile never implicitly submits a job.
+  Do not run two durable schedulers for a single activity.
+* Qualify a Python activity and the existing native receipt worker on a
+  disposable database. Assert submission idempotency, parent visibility,
+  failure refusal, cancellation and a clean re-open after restart. For
+  embedded use, ensure ordinary imports and local workflows run without
+  installing a service SDK.
