@@ -12,7 +12,7 @@ name = "_native"
 crate-type = ["cdylib"]
 
 [dependencies]
-ctrlstep = { path = "../..", version = "=0.0.3" }
+ctrlstep = { default-features = false, path = "../..", version = "=0.0.3" }
 ctrlstep-graph = { path = "../../crates/ctrlstep-graph", version = "=0.0.3" }
 pyo3 = { version = "0.30", features = ["abi3-py312"] }
 pyo3-async-runtimes = { version = "0.30", features = ["tokio-runtime"] }

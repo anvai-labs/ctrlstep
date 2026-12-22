@@ -6,6 +6,15 @@ CtrlStep runs dependency graphs on native workers and remembers what happened in
 
 ## Rust packages
 
+For an in-process scheduler, depend directly on `ctrlstep-graph`. The
+graph and finite claims need no service, async runtime or database.
+
+On this branch the HTTP client can use `default-features = false` to
+exclude the server and its database driver. The Python binding selects
+this build. The published 0.0.3 client predates that split. Installing
+the 0.0.3 wheel and running local workflows already work without a
+database. The default Cargo installation still builds the server.
+
 | Package | Use it for |
 | --- | --- |
 | [ctrlstep-graph](crates/ctrlstep-graph/README.md) | Dependency validation and in-memory completion barriers with only the Rust standard library |
