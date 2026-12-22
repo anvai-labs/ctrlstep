@@ -1,0 +1,44 @@
+import unittest
+
+from release import validate
+
+
+class ReleaseContract(unittest.TestCase):
+    def setUp(self):
+        self.graph = {"package": {"name": "ctrlstep-graph", "version": "0.0.1"}}
+        self.service = {
+            "package": {"name": "ctrlstep", "version": "0.0.2"},
+            "dependencies": {"ctrlstep-graph": {"version": "=0.0.1"}},
+        }
+
+    def test_independent_versions(self):
+        validate(self.graph, self.service, "ctrlstep", "0.0.2")
+        validate(self.graph, self.service, "ctrlstep-graph", "0.0.1")
+
+    def test_refuse_unknown_package_or_version(self):
+        for name, version in [("new", "0.0.1"), ("ctrlstep", "0.0.1"), ("ctrlstep-graph", "")]:
+            with self.subTest(name=name, version=version), self.assertRaises(ValueError):
+                validate(self.graph, self.service, name, version)
+
+    def test_reject_dependency_or_build_script(self):
+        for section in ("dependencies", "build-dependencies", "dev-dependencies", "target"):
+            graph = dict(self.graph, **{section: {"unwanted": "1"}})
+            with self.subTest(section=section), self.assertRaises(ValueError):
+                validate(graph, self.service)
+        self.graph["package"]["build"] = "build.rs"
+        with self.assertRaises(ValueError):
+            validate(self.graph, self.service)
+
+    def test_refuse_nonexact_or_unresolved_pin(self):
+        pin = self.service["dependencies"]["ctrlstep-graph"]
+        for version in ("0.0.1", "=0.0.2"):
+            pin["version"] = version
+            with self.assertRaises(ValueError):
+                validate(self.graph, self.service)
+        pin.update(version="=0.0.1", path="../graph")
+        with self.assertRaises(ValueError):
+            validate(self.graph, self.service)
+
+
+if __name__ == "__main__":
+    unittest.main()

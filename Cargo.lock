@@ -240,10 +240,11 @@ dependencies = [
 
 [[package]]
 name = "ctrlstep"
-version = "0.1.0"
+version = "0.0.1"
 dependencies = [
  "anyhow",
  "axum",
+ "ctrlstep-graph",
  "reqwest",
  "serde",
  "serde_json",
@@ -252,6 +253,10 @@ dependencies = [
  "tokio",
  "uuid",
 ]
+
+[[package]]
+name = "ctrlstep-graph"
+version = "0.0.1"
 
 [[package]]
 name = "der"

@@ -1,7 +1,8 @@
 //! CtrlStep's v1 wire types and pooled HTTP client.
+use ctrlstep_graph::{Graph, GraphError};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use std::collections::{BTreeMap, HashSet};
+use std::collections::BTreeMap;
 use uuid::Uuid;
 
 pub mod client;
@@ -57,11 +58,23 @@ impl Workflow {
         if !(1..=64).contains(&self.tasks.len()) || !(0..=2_592_000).contains(&self.delay_seconds) {
             return Err("invalid task count or initial delay");
         }
-        let ids: HashSet<_> = self.tasks.iter().map(|t| &t.id).collect();
-        if ids.len() != self.tasks.len() {
-            return Err("duplicate task ID");
-        }
-        for task in &self.tasks {
+        let nodes: Vec<_> = self
+            .tasks
+            .iter()
+            .map(|task| (&task.id, task.needs.iter().collect()))
+            .collect();
+        // Preserve v1 error precedence. Check duplicate IDs first, then each
+        // task's policy before its dependencies, and finally cycles.
+        let (policy_count, result) = match Graph::compile(&nodes) {
+            Err(GraphError::DuplicateNode { .. }) => return Err("duplicate task ID"),
+            Err(
+                GraphError::DuplicateDependency { node, .. }
+                | GraphError::MissingDependency { node, .. },
+            ) => (node + 1, Err("duplicate or missing dependency")),
+            Err(GraphError::Cycle) => (self.tasks.len(), Err("dependency cycle")),
+            Ok(_) => (self.tasks.len(), Ok(())),
+        };
+        for task in &self.tasks[..policy_count] {
             if !identifier(&task.id)
                 || !identifier(&task.activity)
                 || !(1..=8).contains(&task.max_attempts)
@@ -69,24 +82,8 @@ impl Workflow {
             {
                 return Err("invalid task or retry policy");
             }
-            let parents: HashSet<_> = task.needs.iter().collect();
-            if parents.len() != task.needs.len() || !parents.is_subset(&ids) {
-                return Err("duplicate or missing dependency");
-            }
         }
-        let mut resolved = HashSet::new();
-        while resolved.len() < ids.len() {
-            let before = resolved.len();
-            for task in &self.tasks {
-                if task.needs.iter().all(|p| resolved.contains(p)) {
-                    resolved.insert(&task.id);
-                }
-            }
-            if before == resolved.len() {
-                return Err("dependency cycle");
-            }
-        }
-        Ok(())
+        result
     }
 }
 
