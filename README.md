@@ -21,7 +21,7 @@ ctrlstep-graph = "=0.0.3"
 
 ## Python SDK
 
-Install `python -m pip install ctrlstep==0.0.3` on a supported CPython 3.10+
+Install `python -m pip install ctrlstep==0.0.3` on a supported CPython 3.12+
 platform. The [same wheel](bindings/python/README.md) provides native
 `Frontier` and `Morsels`, async `run_local` and the durable service `Client`.
 Only the service client requires a running server.
@@ -36,7 +36,7 @@ Open [the local inspector](http://127.0.0.1:7842/ui) while the service is runnin
 
 ## Run the demo
 
-Install stable Rust, Python 3 and PostgreSQL server tools. Use a normal OS user with permission to run `initdb`. The smoke starts a disposable local database, restarts the server and checks recovery. If `pg_config --bindir` points at a client-only installation, set `PG_BIN` to the directory containing `initdb` and `pg_ctl`.
+Install stable Rust, Python 3.12 or later and PostgreSQL server tools. Use a normal OS user with permission to run `initdb`. The smoke starts a disposable local database, restarts the server and checks recovery. If `pg_config --bindir` points at a client-only installation, set `PG_BIN` to the directory containing `initdb` and `pg_ctl`.
 
 ```sh
 cargo build --locked --bins --examples

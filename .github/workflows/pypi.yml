@@ -30,13 +30,13 @@ jobs:
       matrix:
         include:
           - os: ubuntu-24.04
-            python: '3.10'
+            python: '3.12'
             platform: manylinux_2_28_x86_64
           - os: macos-15
             python: '3.13'
             platform: macosx_*_arm64
           - os: windows-2025
-            python: '3.12'
+            python: '3.14'
             platform: win_amd64
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
@@ -80,7 +80,7 @@ jobs:
           version = package["Version"]
           if os.environ["GITHUB_EVENT_NAME"] == "workflow_dispatch" and version != os.environ["EXPECTED_VERSION"]:
               raise SystemExit(f"Requested version does not match wheel version {version}")
-          if not wheel.match(f"ctrlstep-{version}-cp310-abi3-{os.environ['PLATFORM_TAG']}.whl"):
+          if not wheel.match(f"ctrlstep-{version}-cp312-abi3-{os.environ['PLATFORM_TAG']}.whl"):
               raise SystemExit(f"Unexpected wheel {wheel}")
           if "Private :: Do Not Upload" in package.get_all("Classifier", []):
               raise SystemExit("Wheel is marked private")
@@ -94,6 +94,16 @@ jobs:
           wheel-env/bin/python -I benchmarks/python/compare.py \
             "$RUNNER_TEMP/sdk-native/release/examples/native_baseline" | tee sdk-comparison.json
         shell: bash
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        if: runner.os == 'Linux'
+        with:
+          python-version: '3.15'
+      - name: Verify the same wheel on the latest CPython
+        if: runner.os == 'Linux'
+        run: |
+          python -m venv wheel-latest
+          wheel-latest/bin/python -I -m pip install --no-index dist/*.whl
+          wheel-latest/bin/python -I -m unittest discover -s bindings/python/tests
       - name: Preserve paired samples
         if: always() && runner.os == 'Linux' && hashFiles('sdk-comparison.json') != ''
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6

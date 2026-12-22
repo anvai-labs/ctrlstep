@@ -12,7 +12,7 @@ both Cargo lockfiles and the install examples. CI rejects version drift.
 Review the graph API and the normalized package
 contents. A release version is permanent.
 
-Run these checks on the clean candidate with stable Rust and Python 3.11+.
+Run these checks on the clean candidate with stable Rust and Python 3.12+.
 
 ```sh
 cargo fmt --all --check
@@ -74,9 +74,12 @@ checkout. The nested Cargo workspace isolates Python build dependencies.
 Ship wheels only until a source archive can build without sibling paths.
 
 On the reviewed main commit, check the Python wheel CI on Linux x86-64,
-macOS arm64 and Windows x86-64. Each target installs the CPython 3.10+
-stable ABI wheel into an empty environment. Linux also exercises the
-service and a worker against PostgreSQL.
+macOS arm64 and Windows x86-64. Each target installs the CPython 3.12+
+stable ABI wheel into an empty environment. Test Python 3.12 and 3.15
+with the same Linux wheel, 3.13 on macOS and 3.14 on Windows. Linux
+also exercises the service and a worker against PostgreSQL. The SDK
+targets standard CPython builds. Free-threaded wheels are outside this
+matrix.
 
 Configure PyPI trusted publishing for `ctrlstep` with repository
 `anvai-labs/ctrlstep`, workflow `pypi.yml` and environment `pypi`. Restrict
