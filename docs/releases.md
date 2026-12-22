@@ -1,14 +1,15 @@
-# Crates.io releases
+# Rust and Python releases
 
-Both packages are Apache-2.0. The graph library owns topology and
+All three packages are Apache-2.0. The graph library owns topology and
 in-memory completion barriers. CtrlStep owns persistence, policy, retries
 and the HTTP API. A workflow service is optional for graph consumers.
 
 ## Before releasing
 
-Choose the next version independently in each changed package. When
-changing the graph version, update CtrlStep's exact registry pin and
-refresh Cargo.lock. Review the graph API and the normalized package
+Use a single version in the graph, service and Python binding manifests
+even when only one package changes. Refresh all exact dependency pins,
+both Cargo lockfiles and the install examples. CI rejects version drift.
+Review the graph API and the normalized package
 contents. A release version is permanent.
 
 Run these checks on the clean candidate with stable Rust and Python 3.11+.
@@ -58,9 +59,35 @@ and environment `crates-io`. Leave **bootstrap** unchecked. The trusted job uses
 credentials and does not read an environment secret.
 
 Run **Publish crate** on main with the package name and exact version.
-Publish the graph first when its pin changes. Wait for the index before
+Publish the graph first. Wait for the index before
 releasing the service. The workflow reruns CI, validates the selected
 version and performs a package-specific dry run. Only the final job can
 obtain a short-lived token. It checks out the same revision and skips
 rebuilding with publishing access. Check the resulting registry archive
 and consumer build before changing downstream pins.
+
+## Python release
+
+The distribution version comes from `bindings/python/Cargo.toml` and
+matches the two Rust crates. Build both API levels from the same
+checkout. The nested Cargo workspace isolates Python build dependencies.
+Ship wheels only until a source archive can build without sibling paths.
+
+On the reviewed main commit, check the Python wheel CI on Linux x86-64,
+macOS arm64 and Windows x86-64. Each target installs the CPython 3.10+
+stable ABI wheel into an empty environment. Linux also exercises the
+service and a worker against PostgreSQL.
+
+Configure PyPI trusted publishing for `ctrlstep` with repository
+`anvai-labs/ctrlstep`, workflow `pypi.yml` and environment `pypi`. Restrict
+that environment to main. After both crates are verified, dispatch the exact
+Python version from main. For the first release use
+
+```sh
+gh workflow run pypi.yml -R anvai-labs/ctrlstep --ref main -f version=0.0.3
+```
+
+Only the publish job gets OIDC permission. It collects all three tested
+wheels after Rust and Python checks pass. Verify the public file hashes
+against those artifacts and run the installed-wheel tests from PyPI.
+Inspect any partial publication before retrying. Never reuse a filename.

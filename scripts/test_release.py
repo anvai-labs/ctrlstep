@@ -7,16 +7,29 @@ class ReleaseContract(unittest.TestCase):
     def setUp(self):
         self.graph = {"package": {"name": "ctrlstep-graph", "version": "0.0.1"}}
         self.service = {
-            "package": {"name": "ctrlstep", "version": "0.0.2"},
+            "package": {"name": "ctrlstep", "version": "0.0.1"},
             "dependencies": {"ctrlstep-graph": {"version": "=0.0.1"}},
         }
 
-    def test_independent_versions(self):
-        validate(self.graph, self.service, "ctrlstep", "0.0.2")
+    def test_shared_version(self):
+        validate(self.graph, self.service, "ctrlstep", "0.0.1")
         validate(self.graph, self.service, "ctrlstep-graph", "0.0.1")
 
+    def test_release_train_drift(self):
+        binding = {
+            "package": {"version": "0.0.1"},
+            "dependencies": {name: {"version": "=0.0.1"} for name in ("ctrlstep", "ctrlstep-graph")},
+        }
+        validate(self.graph, self.service, binding=binding)
+        for item in (self.service["package"], binding["package"], *binding["dependencies"].values()):
+            previous = item["version"]
+            item["version"] = previous.replace("0.0.1", "0.0.2")
+            with self.assertRaises(ValueError):
+                validate(self.graph, self.service, binding=binding)
+            item["version"] = previous
+
     def test_refuse_unknown_package_or_version(self):
-        for name, version in [("new", "0.0.1"), ("ctrlstep", "0.0.1"), ("ctrlstep-graph", "")]:
+        for name, version in [("new", "0.0.1"), ("ctrlstep", "0.0.2"), ("ctrlstep-graph", "")]:
             with self.subTest(name=name, version=version), self.assertRaises(ValueError):
                 validate(self.graph, self.service, name, version)
 

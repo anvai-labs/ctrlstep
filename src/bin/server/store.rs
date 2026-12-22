@@ -222,6 +222,7 @@ impl Store {
                 failed_attempt(&mut tx, id, &r.task, "task_failed", &error).await?;
             }
             Outcome::Success { output } => {
+                ctrlstep::validate_payload(&output).map_err(Error::Invalid)?;
                 if output.to_string().len() > 8192 {
                     return Err(Error::Invalid("output exceeds 8192 bytes"));
                 }

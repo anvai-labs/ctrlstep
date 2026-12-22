@@ -44,6 +44,23 @@ pub fn identifier(s: &str) -> bool {
             .all(|c| c.is_ascii_alphanumeric() || b"-_".contains(&c))
 }
 
+/// Enforce the same numeric domain before persisting inputs and outputs.
+/// JSONB may expand the shortest decimal spelling of a large integral float
+/// into a different integer. Keep exact integer tokens on the integer path.
+pub fn validate_payload(value: &Value) -> Result<(), &'static str> {
+    match value {
+        Value::Number(n) if n.is_f64() => {
+            if n.as_f64().is_some_and(|x| x.abs() >= (1_u64 << 53) as f64) {
+                return Err("float magnitude must be below 2^53, use a JSON integer or string");
+            }
+        }
+        Value::Array(a) => a.iter().try_for_each(validate_payload)?,
+        Value::Object(o) => o.values().try_for_each(validate_payload)?,
+        _ => {}
+    }
+    Ok(())
+}
+
 impl Workflow {
     pub fn validate(&self) -> Result<(), &'static str> {
         self.compile().map(drop)
@@ -89,7 +106,9 @@ impl Workflow {
                 return Err("invalid task or retry policy");
             }
         }
-        result
+        let graph = result?;
+        validate_payload(&self.input)?;
+        Ok(graph)
     }
 }
 

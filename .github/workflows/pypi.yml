@@ -1,0 +1,135 @@
+name: Python wheels
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Exact Python package version without a v prefix
+        type: string
+        required: true
+
+permissions:
+  contents: read
+concurrency:
+  group: pypi-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  # On pull requests this workflow already runs independently.
+  checks:
+    if: github.event_name == 'workflow_dispatch' && github.repository == 'anvai-labs/ctrlstep' && github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/test.yml
+
+  wheels:
+    if: github.event_name == 'pull_request' || (github.repository == 'anvai-labs/ctrlstep' && github.ref == 'refs/heads/main')
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            python: '3.10'
+            platform: manylinux_2_28_x86_64
+          - os: macos-15
+            python: '3.13'
+            platform: macosx_*_arm64
+          - os: windows-2025
+            python: '3.12'
+            platform: win_amd64
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: ${{ matrix.python }}
+      # The binding depends on Rust crates outside bindings/python. Ship wheels only.
+      - uses: PyO3/maturin-action@e83996d129638aa358a18fbd1dfb82f0b0fb5d3b # v1
+        with:
+          maturin-version: v1.16.0
+          rust-toolchain: stable
+          manylinux: '2_28'
+          args: --release --locked --manifest-path bindings/python/Cargo.toml --out dist
+      - name: Prepare the service and worker for the Linux smoke test
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql
+          cargo build --locked --bins --examples
+          cargo build --manifest-path bindings/python/Cargo.toml --locked --release \
+            --example native_baseline --target-dir "$RUNNER_TEMP/sdk-native"
+      - name: Check and test the installed wheel
+        shell: bash
+        env:
+          EXPECTED_VERSION: ${{ inputs.version }}
+          PLATFORM_TAG: ${{ matrix.platform }}
+        run: |
+          python -m venv wheel-env
+          py=wheel-env/bin/python
+          if [[ "$RUNNER_OS" == Windows ]]; then py=wheel-env/Scripts/python.exe; fi
+          "$py" -I -m pip install --no-index dist/*.whl
+          "$py" -I - <<'PY'
+          import os
+          from importlib.metadata import metadata
+          from pathlib import Path
+
+          wheel, = Path("dist").glob("*.whl")
+          package = metadata("ctrlstep")
+          version = package["Version"]
+          if os.environ["GITHUB_EVENT_NAME"] == "workflow_dispatch" and version != os.environ["EXPECTED_VERSION"]:
+              raise SystemExit(f"Requested version does not match wheel version {version}")
+          if not wheel.match(f"ctrlstep-{version}-cp310-abi3-{os.environ['PLATFORM_TAG']}.whl"):
+              raise SystemExit(f"Unexpected wheel {wheel}")
+          if "Private :: Do Not Upload" in package.get_all("Classifier", []):
+              raise SystemExit("Wheel is marked private")
+          PY
+          "$py" -I -m unittest discover -s bindings/python/tests
+          if [[ "$RUNNER_OS" == Linux ]]; then "$py" -E -s scripts/python_smoke.py; fi
+      - name: Compare the installed wheel with native Rust
+        if: runner.os == 'Linux'
+        run: |
+          wheel-env/bin/python -I -m unittest discover -s benchmarks/python
+          wheel-env/bin/python -I benchmarks/python/compare.py \
+            "$RUNNER_TEMP/sdk-native/release/examples/native_baseline" | tee sdk-comparison.json
+        shell: bash
+      - name: Preserve paired samples
+        if: always() && runner.os == 'Linux' && hashFiles('sdk-comparison.json') != ''
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: sdk-comparison
+          path: sdk-comparison.json
+          overwrite: true
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        if: github.event_name == 'workflow_dispatch'
+        with:
+          name: wheel-${{ runner.os }}
+          path: dist/*.whl
+          if-no-files-found: error
+
+  publish:
+    if: github.event_name == 'workflow_dispatch' && github.repository == 'anvai-labs/ctrlstep' && github.ref == 'refs/heads/main'
+    needs: [checks, wheels]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment:
+      name: pypi
+      url: https://pypi.org/project/ctrlstep/
+    permissions:
+      id-token: write
+    steps:
+      # Require all three tested artifacts, even on a rerun after a delay.
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: wheel-Linux
+          path: dist
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: wheel-macOS
+          path: dist
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: wheel-Windows
+          path: dist
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # release/v1

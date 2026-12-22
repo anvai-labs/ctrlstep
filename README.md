@@ -16,8 +16,15 @@ retry policy and persistence to the host. See the [release guide](docs/releases.
 
 ```toml
 [dependencies]
-ctrlstep-graph = "=0.0.2"
+ctrlstep-graph = "=0.0.3"
 ```
+
+## Python SDK
+
+Install `python -m pip install ctrlstep==0.0.3` on a supported CPython 3.10+
+platform. The [same wheel](bindings/python/README.md) provides native
+`Frontier` and `Morsels`, async `run_local` and the durable service `Client`.
+Only the service client requires a running server.
 
 ## Inspect a run
 
@@ -62,7 +69,7 @@ For a recurring run, post `{"every_seconds":60,"workflow":...}` to `/v1/schedule
 
 ## Rust SDK
 
-`ctrlstep::Client` pools HTTP connections. Create one client for a submitter or worker and share its clones across tasks. Give each process only the credential it needs. Use `ctrlstep = "=0.0.2"` for the workflow API. The working [activity host](examples/worker.rs) demonstrates claiming, heartbeat renewal, result reporting and a fixed SQL activity for pgdatalake. The [benchmark](examples/benchmark.rs) demonstrates concurrent submission and result verification.
+`ctrlstep::Client` pools HTTP connections. Create one client for a submitter or worker and share its clones across tasks. Give each process only the credential it needs. Use `ctrlstep = "=0.0.3"` for the workflow API. The working [activity host](examples/worker.rs) demonstrates claiming, heartbeat renewal, result reporting and a fixed SQL activity for pgdatalake. The [benchmark](examples/benchmark.rs) demonstrates concurrent submission and result verification.
 
 ```rust
 use ctrlstep::{Client, Workflow};
@@ -77,6 +84,12 @@ async fn submit(url: &str, token: String) -> anyhow::Result<()> {
 ```
 
 ## Data and limits
+
+Use integers between `-2^63` and `2^64 - 1` inclusive and finite floats with
+absolute value below `2^53`. Larger floats can expand to different integers
+in PostgreSQL JSONB. Send opaque identifiers and exact decimals as strings.
+The service rejects out-of-range values in nested inputs and outputs.
+
 
 The execution ledger uses ordinary PostgreSQL tables. Workers can read analytical payloads through pgdatalake managed tables whose data lives in object storage. The optional `lake-count` worker requires a separate `CTRLSTEP_LAKE_URL` and operator-supplied `CTRLSTEP_DATASET`. It accepts a fixed managed relation named `ctrlstep_data.batch` and returns its row count. Give that role SELECT access and a read mapping. Keep the enrolled batch immutable across retries. The dataset label identifies the operator's enrollment and the engine does not enforce an Iceberg snapshot pin.
 

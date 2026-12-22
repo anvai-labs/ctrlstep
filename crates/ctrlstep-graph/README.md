@@ -6,7 +6,7 @@ The library uses only the Rust standard library.
 
 ```toml
 [dependencies]
-ctrlstep-graph = "=0.0.2"
+ctrlstep-graph = "=0.0.3"
 ```
 
 ## Dependency barriers
