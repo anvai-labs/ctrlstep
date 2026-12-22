@@ -61,7 +61,7 @@ Async handlers must yield and cooperate with cancellation. Concurrency
 here does not create CPU threads. Each invocation is a fresh run, even
 with the same key. Use JSON inputs and outputs.
 
-Use string object keys, finite floats and integers in the inclusive range
+Use string object keys, finite floats of magnitude below `2**53` and integers in the inclusive range
 `[-2**63, 2**64 - 1]`. Encode larger identifiers as strings. Local and
 remote activities snapshot outputs when their callbacks return. Use the
 service built from this release (Rust 0.0.3) for round-trip float parsing.

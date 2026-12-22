@@ -85,6 +85,12 @@ async fn submit(url: &str, token: String) -> anyhow::Result<()> {
 
 ## Data and limits
 
+Use integers between `-2^63` and `2^64 - 1` inclusive and finite floats with
+absolute value below `2^53`. Larger floats can expand to different integers
+in PostgreSQL JSONB. Send opaque identifiers and exact decimals as strings.
+The service rejects out-of-range values in nested inputs and outputs.
+
+
 The execution ledger uses ordinary PostgreSQL tables. Workers can read analytical payloads through pgdatalake managed tables whose data lives in object storage. The optional `lake-count` worker requires a separate `CTRLSTEP_LAKE_URL` and operator-supplied `CTRLSTEP_DATASET`. It accepts a fixed managed relation named `ctrlstep_data.batch` and returns its row count. Give that role SELECT access and a read mapping. Keep the enrolled batch immutable across retries. The dataset label identifies the operator's enrollment and the engine does not enforce an Iceberg snapshot pin.
 
 An operator can list the latest 50 runs and inspect full history by ID. The server accepts at most 64 tasks per run, 8 attempts per task, 64 KiB per HTTP command, 8 KiB of JSON output per task, and 2 KiB of error text. A single trust domain shares one engine. For separate tenants provision isolated credentials, workers and databases. The OSS engine is independently usable under Apache-2.0.

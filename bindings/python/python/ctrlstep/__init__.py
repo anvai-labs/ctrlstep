@@ -62,6 +62,9 @@ def _check_json(value: Any) -> None:
     if isinstance(value, int):
         if not -(2**63) <= value < 2**64:
             raise ValueError
+    elif isinstance(value, float):
+        if abs(value) >= 2**53:
+            raise ValueError
     elif isinstance(value, dict):
         for key, child in value.items():
             if not isinstance(key, str):

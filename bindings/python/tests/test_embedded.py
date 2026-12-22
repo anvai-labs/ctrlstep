@@ -101,7 +101,14 @@ class Embedded(unittest.IsolatedAsyncioTestCase):
             calls.append(ctx.task)
             return {"missing": [2**64]}
 
-        for bad in [2**64, 2**64 + 1, -(2**63) - 1, {1: 2, "1": 3}]:
+        for bad in [
+            1.2345678901234568e18,
+            -float(2**53),
+            2**64,
+            2**64 + 1,
+            -(2**63) - 1,
+            {1: 2, "1": 3},
+        ]:
             w = dict(workflow(), input={"id": [bad]})
             with self.assertRaisesRegex(CtrlStepError, "JSON"):
                 await run_local(w, {"check": check})

@@ -53,7 +53,13 @@ async def exercise(base, operator, worker):
     checked = await host.claim("verify")
     assert checked.parents == {"read": precise["input"]}
     await api.cancel(claim.run_id)
-    for invalid in [2**64 + 1, 2**64 + 2, -(2**63) - 1]:
+    for invalid in [
+        1.2345678901234568e18,
+        -float(2**53),
+        2**64 + 1,
+        2**64 + 2,
+        -(2**63) - 1,
+    ]:
         with rejected("JSON"):
             await api.submit(dict(graph("mixed"), input={"ids": [invalid]}))
     first, duplicate = await asyncio.gather(
@@ -70,7 +76,9 @@ async def exercise(base, operator, worker):
     assert await host.renew(lease) == {}
     with rejected("JSON"):
         await host.resolve(lease, output={"ids": [2**64]})
-    limits = [-(2**63), 2**64 - 1]
+    with rejected("JSON"):
+        await host.resolve(lease, output={"ids": [1.2345678901234568e18]})
+    limits = [-(2**63), 2**64 - 1, float(2**53 - 1), 9 / 37]
     assert await host.resolve(lease, output={"n": 7, "ids": limits}) == {}
     with rejected("409"):
         await host.resolve(lease, output=None)
