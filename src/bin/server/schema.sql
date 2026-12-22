@@ -5,7 +5,6 @@ CREATE TABLE IF NOT EXISTS cs_runs (
     state text NOT NULL DEFAULT 'running',
     created_at timestamptz NOT NULL DEFAULT clock_timestamp()
 );
-CREATE INDEX IF NOT EXISTS cs_recent ON cs_runs(created_at DESC, id);
 CREATE TABLE IF NOT EXISTS cs_tasks (
     run_id uuid NOT NULL REFERENCES cs_runs,
     id text NOT NULL,
@@ -21,9 +20,6 @@ CREATE TABLE IF NOT EXISTS cs_tasks (
     output jsonb,
     PRIMARY KEY(run_id,id)
 );
-CREATE INDEX IF NOT EXISTS cs_ready ON cs_tasks(activity, available_at, run_id)
-    WHERE state='ready';
-CREATE INDEX IF NOT EXISTS cs_expiry ON cs_tasks(deadline, run_id) WHERE state='leased';
 CREATE TABLE IF NOT EXISTS cs_events (
     seq bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     run_id uuid NOT NULL REFERENCES cs_runs,
@@ -32,7 +28,6 @@ CREATE TABLE IF NOT EXISTS cs_events (
     detail text,
     at timestamptz NOT NULL DEFAULT clock_timestamp()
 );
-CREATE INDEX IF NOT EXISTS cs_history ON cs_events(run_id,seq);
 CREATE TABLE IF NOT EXISTS cs_schedules (
     id uuid PRIMARY KEY,
     schedule_key text NOT NULL UNIQUE,
@@ -42,4 +37,25 @@ CREATE TABLE IF NOT EXISTS cs_schedules (
     created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
     paused boolean NOT NULL DEFAULT false
 );
-CREATE INDEX IF NOT EXISTS cs_schedule_due ON cs_schedules(next_due) WHERE NOT paused;
+
+-- CREATE INDEX IF NOT EXISTS takes a SHARE lock even when the index exists.
+-- Under the startup advisory lock, build only missing indexes in tick order.
+DO $$
+BEGIN
+    IF to_regclass(format('%I.cs_schedule_due', current_schema())) IS NULL THEN
+        CREATE INDEX cs_schedule_due ON cs_schedules(next_due) WHERE NOT paused;
+    END IF;
+    IF to_regclass(format('%I.cs_recent', current_schema())) IS NULL THEN
+        CREATE INDEX cs_recent ON cs_runs(created_at DESC, id);
+    END IF;
+    IF to_regclass(format('%I.cs_ready', current_schema())) IS NULL THEN
+        CREATE INDEX cs_ready ON cs_tasks(activity, available_at, run_id) WHERE state='ready';
+    END IF;
+    IF to_regclass(format('%I.cs_expiry', current_schema())) IS NULL THEN
+        CREATE INDEX cs_expiry ON cs_tasks(deadline, run_id) WHERE state='leased';
+    END IF;
+    IF to_regclass(format('%I.cs_history', current_schema())) IS NULL THEN
+        CREATE INDEX cs_history ON cs_events(run_id,seq);
+    END IF;
+END
+$$;

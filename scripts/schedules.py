@@ -1,9 +1,38 @@
 """Executable interval scheduling contract, including a scheduler outage."""
 
+import os
 import secrets
+import subprocess
 import time
 import uuid
+from pathlib import Path
+
 from smoke import database, http, port, service, workflow
+
+
+def replica_startup(dsn, op, wk):
+    pg_bin = os.getenv("PG_BIN") or subprocess.check_output(
+        ["pg_config", "--bindir"], text=True
+    ).strip()
+    # Hold the table locks of a tick up to its event write. A new replica
+    # should repair the missing event index without blocking on the others.
+    with subprocess.Popen(
+        [Path(pg_bin) / "psql", "-XqAt", "-v", "ON_ERROR_STOP=1", dsn],
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        text=True,
+    ) as writer:
+        writer.stdin.write(
+            "DROP INDEX cs_history; BEGIN; "
+            "LOCK TABLE cs_schedules, cs_runs, cs_tasks IN ROW EXCLUSIVE MODE; "
+            "SELECT 'locked';\n"
+        )
+        writer.stdin.flush()
+        assert writer.stdout.readline().strip() == "locked"
+        with service(dsn, f"127.0.0.1:{port()}", op, wk):
+            writer.stdin.write("SELECT 'cs_history'::regclass; ROLLBACK;\n")
+            writer.stdin.flush()
+            assert writer.stdout.readline().strip() == "cs_history"
 
 
 def smoke():
@@ -11,6 +40,7 @@ def smoke():
     listen = f"127.0.0.1:{port()}"
     with database() as dsn:
         with service(dsn, listen, op, wk) as url:
+            replica_startup(dsn, op, wk)
             spec = {
                 "every_seconds": 2,
                 "workflow": workflow("twice", [{"id": "s", "activity": "receipt"}]),
